@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: #fbfbfd;
+  color: #1b2333;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid #1f4e9c;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  background: #e8eef8;
+}
+
+/* inline, editable pieces of the context sentence */
+.ctx-pick {
+  @apply cursor-pointer rounded-md border-b-2 border-gold bg-gold-soft px-1.5 text-azure-deep transition-colors hover:bg-gold/30;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:opacity-50;
+}
+.btn-primary {
+  @apply btn bg-azure text-white hover:bg-azure-deep;
+}
+.btn-ghost {
+  @apply btn border border-line bg-white text-ink hover:border-azure hover:text-azure;
+}
+.input {
+  @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-azure;
+}
+.chip {
+  @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

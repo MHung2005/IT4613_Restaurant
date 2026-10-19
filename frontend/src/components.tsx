@@ -1,0 +1,298 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, NavLink } from "react-router-dom";
+import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import { api, price, type Restaurant, type Row } from "./api";
+import { useApp } from "./state";
+
+const DAYS = ["Chủ nhật", "thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy"];
+
+function phillyNow(): Date {
+  // wall-clock time in Philadelphia rendered as a local Date (for display only)
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
+}
+
+function partOfDay(h: number) {
+  return h < 5 ? "đêm" : h < 11 ? "sáng" : h < 14 ? "trưa" : h < 18 ? "chiều" : "tối";
+}
+
+export function describeWhen(when: string): string {
+  const d = when ? new Date(when) : phillyNow();
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${partOfDay(d.getHours())} ${DAYS[d.getDay()]} ${hh}:${mm}`;
+}
+
+/** The editable sentence at the top of the page: where and when the user is eating. */
+export function ContextSentence({ lead = "Bạn đang ở" }: { lead?: string }) {
+  const { meta, place, setPlace, when, setWhen } = useApp();
+  const [editing, setEditing] = useState<"place" | "time" | null>(null);
+  return (
+    <div className="text-[1.65rem] font-bold leading-snug tracking-tight text-ink sm:text-4xl">
+      {lead}{" "}
+      <button className="ctx-pick" onClick={() => setEditing(editing === "place" ? null : "place")}>
+        {place.name}
+      </button>
+      , vào{" "}
+      <button className="ctx-pick" onClick={() => setEditing(editing === "time" ? null : "time")}>
+        {when ? describeWhen(when) : `${describeWhen("")} (bây giờ)`}
+      </button>
+      .
+      {editing === "place" && meta && (
+        <div className="mt-3 flex flex-wrap gap-2 text-sm font-medium">
+          {meta.locations.map((l) => (
+            <button
+              key={l.name}
+              className={`chip ${l.name === place.name ? "border-azure bg-azure text-white" : "border-line bg-white hover:border-azure"}`}
+              onClick={() => {
+                setPlace(l);
+                setEditing(null);
+              }}
+            >
+              {l.name}
+            </button>
+          ))}
+          <span className="self-center text-xs text-muted">hoặc bấm lên bản đồ để chọn vị trí</span>
+        </div>
+      )}
+      {editing === "time" && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-medium">
+          <input
+            type="datetime-local"
+            className="input w-auto"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+            aria-label="Thời điểm (giờ Philadelphia)"
+          />
+          <button className="btn-ghost" onClick={() => { setWhen(""); setEditing(null); }}>
+            Dùng giờ hiện tại
+          </button>
+          <button className="btn-primary" onClick={() => setEditing(null)}>Xong</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Stars({ value }: { value: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 font-semibold text-ink" aria-label={`${value} sao`}>
+      <svg width="13" height="13" viewBox="0 0 20 20" className="fill-gold" aria-hidden>
+        <path d="M10 1.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6L10 15l-5.4 3 1.2-6L1.3 7.8l6.1-.7z" />
+      </svg>
+      {value.toFixed(1)}
+    </span>
+  );
+}
+
+export function OpenBadge({ open }: { open: boolean | null }) {
+  if (open === null) return <span className="text-xs text-muted">giờ mở chưa rõ</span>;
+  return open ? (
+    <span className="text-xs font-semibold text-hit">đang mở</span>
+  ) : (
+    <span className="text-xs font-semibold text-warn">đang đóng</span>
+  );
+}
+
+/** Like / save / hide buttons; they change the next recommendations immediately (ALS fold-in). */
+export function FeedbackButtons({ r, onChange }: { r: Restaurant; onChange?: () => void }) {
+  const { user } = useApp();
+  const [state, setState] = useState<Record<string, boolean>>({});
+  if (!user) return null;
+  const toggle = async (kind: "like" | "save" | "dismiss") => {
+    const on = !state[kind];
+    setState((s) => ({ ...s, [kind]: on }));
+    if (on) await api("/interactions", { body: { business_id: r.business_id, kind } });
+    else await api(`/interactions/${r.business_id}/${kind}`, { method: "DELETE" });
+    onChange?.();
+  };
+  const cls = (on: boolean) => `chip ${on ? "border-azure bg-azure text-white" : "border-line bg-white text-muted hover:border-azure hover:text-azure"}`;
+  return (
+    <div className="flex gap-1.5">
+      <button className={cls(!!state.like)} onClick={() => toggle("like")} aria-pressed={!!state.like}>
+        {state.like ? "Đã thích" : "Thích"}
+      </button>
+      <button className={cls(!!state.save)} onClick={() => toggle("save")} aria-pressed={!!state.save}>
+        {state.save ? "Đã lưu" : "Lưu"}
+      </button>
+      <button className={cls(!!state.dismiss)} onClick={() => toggle("dismiss")} aria-pressed={!!state.dismiss}>
+        Không quan tâm
+      </button>
+    </div>
+  );
+}
+
+export function RestaurantItem({
+  r, rank, active, onHover, onFeedback, showFeedback = true,
+}: {
+  r: Restaurant; rank?: number; active?: boolean; onHover?: (id: string | null) => void;
+  onFeedback?: () => void; showFeedback?: boolean;
+}) {
+  const hitStyle = r.hit === "liked" ? "border-l-hit bg-hit-soft" : r.hit === "visited" ? "border-l-gold bg-gold-soft" : "border-l-transparent";
+  return (
+    <li
+      className={`group flex gap-3 border-b border-l-4 border-b-line py-3 pl-3 pr-1 ${hitStyle} ${active ? "bg-azure-soft" : ""}`}
+      onMouseEnter={() => onHover?.(r.business_id)}
+      onMouseLeave={() => onHover?.(null)}
+    >
+      {rank !== undefined && <span className="w-6 shrink-0 pt-0.5 text-right text-sm font-bold text-muted">{rank}</span>}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <Link to={`/r/${r.business_id}`} className="truncate text-base font-bold text-ink hover:text-azure">
+            {r.name}
+          </Link>
+          <Stars value={r.stars} />
+          <span className="text-xs text-muted">({r.review_count})</span>
+          {r.hit === "liked" && <span className="text-xs font-bold text-hit">đã đến và thích (sau mốc huấn luyện)</span>}
+          {r.hit === "visited" && <span className="text-xs font-bold text-gold">đã đến (sau mốc huấn luyện)</span>}
+          {r.user_stars !== undefined && <span className="text-xs font-bold text-azure">user chấm {r.user_stars}★</span>}
+        </div>
+        <div className="mt-0.5 text-sm text-muted">
+          {r.categories.join(", ")} <span className="text-line">|</span> {price(r.price)}{" "}
+          <span className="text-line">|</span> {r.distance_km.toFixed(1)} km <span className="text-line">|</span>{" "}
+          <OpenBadge open={r.open_now} />
+        </div>
+        {r.reasons.length > 0 && (
+          <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-azure-deep">
+            {r.reasons.map((x) => (
+              <li key={x} className="before:mr-1 before:text-gold before:content-['◆']">{x}</li>
+            ))}
+          </ul>
+        )}
+        {showFeedback && (
+          <div className="mt-2 opacity-90 group-hover:opacity-100">
+            <FeedbackButtons r={r} onChange={onFeedback} />
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function RecRow({
+  row, hovered, onHover, onFeedback, limit = 6,
+}: { row: Row; hovered: string | null; onHover: (id: string | null) => void; onFeedback?: () => void; limit?: number }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!row.items.length) return null;
+  const items = expanded ? row.items : row.items.slice(0, limit);
+  return (
+    <section className="mb-9" aria-labelledby={`row-${row.key}`}>
+      <div className="mb-1 flex items-baseline justify-between gap-3 border-b-2 border-ink pb-1.5">
+        <h2 id={`row-${row.key}`} className="text-xl font-bold tracking-tight">{row.title}</h2>
+        <span className="shrink-0 text-xs text-muted" title="Thuật toán tạo danh sách này">{row.method}</span>
+      </div>
+      <ol>
+        {items.map((r, i) => (
+          <RestaurantItem key={r.business_id} r={r} rank={i + 1} active={hovered === r.business_id}
+            onHover={onHover} onFeedback={onFeedback} />
+        ))}
+      </ol>
+      {row.items.length > limit && (
+        <button className="mt-2 text-sm font-semibold text-azure hover:underline" onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Thu gọn" : `Xem thêm ${row.items.length - limit} quán`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function FitBounds({ points }: { points: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (points.length) map.fitBounds(points, { padding: [30, 30], maxZoom: 15 });
+  }, [map, points]);
+  return null;
+}
+
+function ClickToPick() {
+  const map = useMap();
+  const { setPlace } = useApp();
+  useEffect(() => {
+    const h = (e: { latlng: { lat: number; lng: number } }) =>
+      setPlace({ name: `vị trí đã chọn (${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)})`, lat: e.latlng.lat, lon: e.latlng.lng });
+    map.on("click", h);
+    return () => {
+      map.off("click", h);
+    };
+  }, [map, setPlace]);
+  return null;
+}
+
+export function MapPanel({ items, hovered, onHover, height = "100%" }: {
+  items: Restaurant[]; hovered: string | null; onHover?: (id: string | null) => void; height?: string;
+}) {
+  const { place } = useApp();
+  const points = useMemo<[number, number][]>(
+    () => [[place.lat, place.lon], ...items.map((r) => [r.latitude, r.longitude] as [number, number])],
+    [items, place],
+  );
+  return (
+    <div style={{ height }} className="overflow-hidden rounded-xl border border-line">
+      <MapContainer center={[place.lat, place.lon]} zoom={13} style={{ height: "100%", width: "100%" }} scrollWheelZoom>
+        <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <FitBounds points={points} />
+        <ClickToPick />
+        <CircleMarker center={[place.lat, place.lon]} radius={9} pathOptions={{ color: "#1B2333", fillColor: "#E3A612", fillOpacity: 1, weight: 3 }}>
+          <Tooltip>Vị trí của bạn</Tooltip>
+        </CircleMarker>
+        {items.map((r) => {
+          const on = hovered === r.business_id;
+          return (
+            <CircleMarker
+              key={r.business_id}
+              center={[r.latitude, r.longitude]}
+              radius={on ? 10 : 6}
+              pathOptions={{ color: "#fff", weight: 2, fillColor: r.hit === "liked" ? "#1E8A5A" : on ? "#E3A612" : "#1F4E9C", fillOpacity: 0.95 }}
+              eventHandlers={{ mouseover: () => onHover?.(r.business_id), mouseout: () => onHover?.(null) }}
+            >
+              <Tooltip direction="top">{r.name}</Tooltip>
+            </CircleMarker>
+          );
+        })}
+      </MapContainer>
+    </div>
+  );
+}
+
+export function Header() {
+  const { user, logout } = useApp();
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `rounded-md px-2.5 py-1.5 text-sm font-semibold ${isActive ? "bg-azure-soft text-azure-deep" : "text-muted hover:text-ink"}`;
+  return (
+    <header className="sticky top-0 z-[1000] border-b border-line bg-paper/95 backdrop-blur">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2.5">
+        <Link to="/" className="mr-1 flex shrink-0 items-center gap-2 text-lg font-extrabold tracking-tight sm:mr-3" aria-label="Ăn gì ở Philly">
+          <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden><circle cx="16" cy="16" r="14" fill="#1F4E9C" /><circle cx="16" cy="16" r="6" fill="#E3A612" /></svg>
+          <span className="hidden sm:inline">Ăn gì ở Philly</span>
+        </Link>
+        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap">
+          <NavLink to="/" end className={link}>Gợi ý</NavLink>
+          <NavLink to="/search" className={link}>Tìm theo yêu cầu</NavLink>
+          {user && <NavLink to="/me" className={link}>Hồ sơ</NavLink>}
+          <NavLink to="/lab" className={link}>Lab đánh giá</NavLink>
+        </nav>
+        {user ? (
+          <div className="flex items-center gap-2 text-sm">
+            <span className="hidden max-w-[12rem] truncate font-medium sm:inline">{user.name}</span>
+            <button className="btn-ghost shrink-0 py-1.5" onClick={logout}>Đăng xuất</button>
+          </div>
+        ) : (
+          <Link to="/login" className="btn-primary shrink-0 py-1.5">Đăng nhập</Link>
+        )}
+      </div>
+    </header>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="rounded-xl border border-dashed border-line bg-white p-6 text-sm text-muted">{children}</div>;
+}
+
+export function Spinner({ label = "Đang tải…" }: { label?: string }) {
+  return (
+    <div className="flex items-center gap-2 py-8 text-sm text-muted" role="status">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-azure border-t-transparent" />
+      {label}
+    </div>
+  );
+}

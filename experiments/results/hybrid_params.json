@@ -1,0 +1,39 @@
+{
+  "weighted": {
+    "ALS": 2.0,
+    "EASE": 1.0,
+    "ItemKNN": 0.0,
+    "UserKNN": 1.0,
+    "Content": 1.0,
+    "GeoPop": 0.0,
+    "Pop": 0.5
+  },
+  "switching_cold": {
+    "ALS": 2.0,
+    "EASE": 1.0,
+    "ItemKNN": 0.0,
+    "UserKNN": 0.0,
+    "Content": 1.0,
+    "GeoPop": 0.5,
+    "Pop": 0.5
+  },
+  "switching_warm": {
+    "ALS": 2.0,
+    "EASE": 1.0,
+    "ItemKNN": 0.0,
+    "UserKNN": 0.5,
+    "Content": 2.0,
+    "GeoPop": 1.0,
+    "Pop": 1.0
+  },
+  "val_ndcg": {
+    "weighted": 0.02970067930440021,
+    "cold": 0.02715532048135764,
+    "warm": 0.034073434030515756
+  },
+  "ltr_train": {
+    "rows": 1361138,
+    "users": 3747,
+    "positives": 6058
+  }
+}

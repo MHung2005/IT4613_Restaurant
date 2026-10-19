@@ -1,0 +1,155 @@
+[09:22:57] === stage tune
+  content tf-idf blocks ready [36s]
+  content embeddings ready [37s]
+[09:23:38] tune on main/val: {'users': 12139, 'cold_users': 6542, 'relevant_pairs': 24251, 'items': 11654}
+[09:23:39] Pop {} ndcg@10=0.0091 rmse=nan fit=0s
+[09:23:41] BayesRating {'prior_weight': 5} ndcg@10=0.0009 rmse=nan fit=0s
+[09:23:42] BayesRating {'prior_weight': 20} ndcg@10=0.0032 rmse=nan fit=0s
+[09:23:44] BayesRating {'prior_weight': 100} ndcg@10=0.0069 rmse=nan fit=0s
+[09:23:51] GeoPop {'scale_km': 1.0} ndcg@10=0.0166 rmse=nan fit=0s
+[09:23:59] GeoPop {'scale_km': 2.0} ndcg@10=0.0179 rmse=nan fit=0s
+[09:24:08] GeoPop {'scale_km': 5.0} ndcg@10=0.0190 rmse=nan fit=0s
+[09:24:16] GeoPop {'scale_km': 10.0} ndcg@10=0.0154 rmse=nan fit=0s
+[09:24:23] ItemKNN {'k': 50, 'shrink': 0, 'similarity': 'cosine'} ndcg@10=0.0189 rmse=nan fit=6s
+[09:24:31] ItemKNN {'k': 50, 'shrink': 10, 'similarity': 'cosine'} ndcg@10=0.0211 rmse=nan fit=6s
+[09:24:39] ItemKNN {'k': 50, 'shrink': 50, 'similarity': 'cosine'} ndcg@10=0.0204 rmse=nan fit=6s
+[09:24:46] ItemKNN {'k': 200, 'shrink': 0, 'similarity': 'cosine'} ndcg@10=0.0202 rmse=nan fit=5s
+[09:24:53] ItemKNN {'k': 200, 'shrink': 10, 'similarity': 'cosine'} ndcg@10=0.0222 rmse=nan fit=5s
+[09:25:00] ItemKNN {'k': 200, 'shrink': 50, 'similarity': 'cosine'} ndcg@10=0.0214 rmse=nan fit=6s
+[09:25:08] ItemKNN {'k': 500, 'shrink': 0, 'similarity': 'cosine'} ndcg@10=0.0192 rmse=nan fit=6s
+[09:25:16] ItemKNN {'k': 500, 'shrink': 10, 'similarity': 'cosine'} ndcg@10=0.0219 rmse=nan fit=6s
+[09:25:24] ItemKNN {'k': 500, 'shrink': 50, 'similarity': 'cosine'} ndcg@10=0.0215 rmse=nan fit=6s
+[09:25:32] ItemKNN {'k': 50, 'shrink': 10, 'similarity': 'adjusted'} ndcg@10=0.0117 rmse=nan fit=6s
+[09:25:39] ItemKNN {'k': 200, 'shrink': 10, 'similarity': 'adjusted'} ndcg@10=0.0113 rmse=nan fit=6s
+[09:25:43] UserKNN {'k': 50, 'shrink': 10} ndcg@10=0.0147 rmse=nan fit=0s
+[09:25:48] UserKNN {'k': 100, 'shrink': 10} ndcg@10=0.0185 rmse=nan fit=0s
+[09:25:51] UserKNN {'k': 300, 'shrink': 10} ndcg@10=0.0236 rmse=nan fit=0s
+[09:27:22] EASE {'lam': 50} ndcg@10=0.0253 rmse=nan fit=88s
+[09:28:53] EASE {'lam': 200} ndcg@10=0.0261 rmse=nan fit=88s
+[09:30:29] EASE {'lam': 500} ndcg@10=0.0257 rmse=nan fit=94s
+[09:32:03] EASE {'lam': 1000} ndcg@10=0.0255 rmse=nan fit=92s
+[09:33:35] EASE {'lam': 2000} ndcg@10=0.0250 rmse=nan fit=89s
+[09:33:51] ALS {'factors': 64, 'alpha': 5, 'reg': 0.05} ndcg@10=0.0232 rmse=nan fit=14s
+[09:34:06] ALS {'factors': 64, 'alpha': 10, 'reg': 0.05} ndcg@10=0.0247 rmse=nan fit=14s
+[09:34:22] ALS {'factors': 64, 'alpha': 20, 'reg': 0.05} ndcg@10=0.0254 rmse=nan fit=14s
+[09:34:39] ALS {'factors': 64, 'alpha': 40, 'reg': 0.05} ndcg@10=0.0254 rmse=nan fit=14s
+[09:34:58] ALS {'factors': 128, 'alpha': 5, 'reg': 0.05} ndcg@10=0.0233 rmse=nan fit=18s
+[09:35:18] ALS {'factors': 128, 'alpha': 10, 'reg': 0.05} ndcg@10=0.0254 rmse=nan fit=18s
+[09:35:38] ALS {'factors': 128, 'alpha': 20, 'reg': 0.05} ndcg@10=0.0258 rmse=nan fit=18s
+[09:35:58] ALS {'factors': 128, 'alpha': 40, 'reg': 0.05} ndcg@10=0.0259 rmse=nan fit=18s
+[09:36:26] ALS {'factors': 256, 'alpha': 5, 'reg': 0.05} ndcg@10=0.0248 rmse=nan fit=25s
+[09:36:53] ALS {'factors': 256, 'alpha': 10, 'reg': 0.05} ndcg@10=0.0267 rmse=nan fit=25s
+[09:37:20] ALS {'factors': 256, 'alpha': 20, 'reg': 0.05} ndcg@10=0.0269 rmse=nan fit=25s
+[09:37:47] ALS {'factors': 256, 'alpha': 40, 'reg': 0.05} ndcg@10=0.0259 rmse=nan fit=25s
+[09:37:55] BPR {'factors': 64, 'lr': 0.01, 'iterations': 100} ndcg@10=0.0139 rmse=nan fit=6s
+[09:38:03] BPR {'factors': 64, 'lr': 0.05, 'iterations': 100} ndcg@10=0.0152 rmse=nan fit=6s
+[09:38:15] BPR {'factors': 128, 'lr': 0.01, 'iterations': 100} ndcg@10=0.0143 rmse=nan fit=10s
+[09:38:27] BPR {'factors': 128, 'lr': 0.05, 'iterations': 100} ndcg@10=0.0144 rmse=nan fit=10s
+[09:38:41] FunkSVD {'factors': 1, 'init_std': 0.0, 'reg': 0.05} ndcg@10=0.0009 rmse=1.2196 fit=11s
+[09:38:59] FunkSVD {'factors': 64, 'reg': 0.02} ndcg@10=0.0010 rmse=1.2226 fit=16s
+[09:39:18] FunkSVD {'factors': 64, 'reg': 0.05} ndcg@10=0.0010 rmse=1.2195 fit=16s
+[09:39:41] FunkSVD {'factors': 64, 'reg': 0.1} ndcg@10=0.0010 rmse=1.2192 fit=19s
+[09:40:03] SVD++ {'factors': 64, 'reg': 0.05, 'epochs': 15} ndcg@10=0.0008 rmse=1.2277 fit=19s
+[09:40:25] SVD++ {'factors': 64, 'reg': 0.1, 'epochs': 15} ndcg@10=0.0009 rmse=1.2241 fit=19s
+[09:40:28] Content {'name': 'Content-cats', 'weights': {'cats': 1}} ndcg@10=0.0022 rmse=nan fit=0s
+[09:40:31] Content {'name': 'Content-attrs', 'weights': {'attrs': 1}} ndcg@10=0.0021 rmse=nan fit=0s
+[09:41:06] Content {'name': 'Content-text', 'weights': {'text': 1}} ndcg@10=0.0079 rmse=nan fit=0s
+[09:41:10] Content {'name': 'Content-emb', 'weights': {'emb': 1}} ndcg@10=0.0015 rmse=nan fit=0s
+[09:41:15] Content {'name': 'Content-cats+attrs', 'weights': {'cats': 1, 'attrs': 0.3}} ndcg@10=0.0024 rmse=nan fit=0s
+[09:41:51] Content {'name': 'Content-text+emb', 'weights': {'text': 1, 'emb': 1}} ndcg@10=0.0040 rmse=nan fit=0s
+[09:42:31] Content {'name': 'Content-all', 'weights': {'cats': 1, 'attrs': 0.3, 'text': 1, 'emb': 1}} ndcg@10=0.0038 rmse=nan fit=0s
+[09:43:14] Content {'name': 'Content-all-textheavy', 'weights': {'cats': 0.5, 'attrs': 0.2, 'text': 1.5, 'emb': 1}} ndcg@10=0.0042 rmse=nan fit=0s
+[09:43:56] ALS tips=0.0 ndcg@10=0.0269
+[09:44:35] ALS tips=0.5 ndcg@10=0.0290
+[09:45:13] ALS tips=1.0 ndcg@10=0.0293
+[09:45:13] === stage hybrid
+[09:45:46] fitted ALS on main/val [33s]
+[09:47:14] fitted EASE on main/val [88s]
+[09:47:18] fitted ItemKNN on main/val [5s]
+[09:47:18] fitted UserKNN on main/val [0s]
+[09:47:18] fitted Content on main/val [0s]
+[09:47:18] fitted GeoPop on main/val [0s]
+[09:47:19] fitted Pop on main/val [0s]
+[09:48:40] weighted hybrid weights {'ALS': 2.0, 'EASE': 1.0, 'ItemKNN': 0.0, 'UserKNN': 1.0, 'Content': 1.0, 'GeoPop': 0.0, 'Pop': 0.5} val ndcg@10=0.0297
+[09:49:45] switching: cold {'ALS': 2.0, 'EASE': 1.0, 'ItemKNN': 0.0, 'UserKNN': 0.0, 'Content': 1.0, 'GeoPop': 0.5, 'Pop': 0.5} (0.0272) warm {'ALS': 2.0, 'EASE': 1.0, 'ItemKNN': 0.0, 'UserKNN': 0.5, 'Content': 2.0, 'GeoPop': 1.0, 'Pop': 1.0} (0.0341)
+[09:51:07] LTR trained on val: {'rows': 1361138, 'users': 3747, 'positives': 6058}
+[09:52:16] LTR ablation ranker without ALS trained
+[09:53:28] LTR ablation ranker without EASE trained
+[09:54:41] LTR ablation ranker without ItemKNN trained
+[09:55:50] LTR ablation ranker without UserKNN trained
+[09:56:34] LTR ablation ranker without Content trained
+[09:57:43] LTR ablation ranker without GeoPop trained
+  content tf-idf blocks ready [50s]
+  content embeddings ready [420s]
+[10:04:48] test evaluator: {'users': 11774, 'cold_users': 6271, 'relevant_pairs': 23246, 'items': 12216}
+[10:04:48] fitted Pop on main/test [0s]
+[10:04:48] fitted BayesRating on main/test [0s]
+[10:04:48] fitted GeoPop on main/test [0s]
+[10:04:55] fitted ItemKNN on main/test [8s]
+[10:04:56] fitted UserKNN on main/test [0s]
+[10:06:50] fitted EASE on main/test [115s]
+[10:07:34] fitted ALS on main/test [44s]
+[10:07:43] fitted BPR on main/test [10s]
+[10:08:16] fitted FunkSVD on main/test [32s]
+[10:08:54] fitted SVD++ on main/test [38s]
+[10:08:54] fitted Content on main/test [0s]
+[10:08:58] test Pop: ndcg@10=0.0097
+[10:09:01] test BayesRating: ndcg@10=0.0072
+[10:09:16] test GeoPop: ndcg@10=0.0185
+[10:09:19] test ItemKNN: ndcg@10=0.0211
+[10:09:28] test UserKNN: ndcg@10=0.0216
+[10:09:33] test EASE: ndcg@10=0.0241
+[10:09:36] test ALS: ndcg@10=0.0251
+[10:09:40] test BPR: ndcg@10=0.0126
+[10:09:44] test FunkSVD: ndcg@10=0.0011
+[10:09:48] test SVD++: ndcg@10=0.0011
+[10:10:36] test Content: ndcg@10=0.0074
+[10:11:34] test Hybrid-Weighted: ndcg@10=0.0256
+[10:12:37] test Hybrid-Switching: ndcg@10=0.0257
+[10:14:31] test LTR-LambdaMART: ndcg@10=0.0247
+[10:16:08] LTR without ALS: ndcg@10=0.0234
+[10:17:46] LTR without EASE: ndcg@10=0.0241
+[10:19:23] LTR without ItemKNN: ndcg@10=0.0242
+[10:21:10] LTR without UserKNN: ndcg@10=0.0239
+[10:22:11] LTR without Content: ndcg@10=0.0236
+[10:23:38] LTR without GeoPop: ndcg@10=0.0257
+[10:24:30] MMR lambda=1.0: {'model': 'Hybrid-Switching', 'lambda': 1.0, 'ndcg@10': np.float64(0.02571411830809385), 'recall@10': np.float64(0.04355865536079979), 'ild_cats@10': np.float32(0.8854708), 'coverage@10': 0.41011787819253437}
+[10:25:21] MMR lambda=0.9: {'model': 'Hybrid-Switching', 'lambda': 0.9, 'ndcg@10': np.float64(0.025636043511964437), 'recall@10': np.float64(0.04340404453362538), 'ild_cats@10': np.float32(0.88704705), 'coverage@10': 0.4113457760314342}
+[10:26:13] MMR lambda=0.75: {'model': 'Hybrid-Switching', 'lambda': 0.75, 'ndcg@10': np.float64(0.025722089385464206), 'recall@10': np.float64(0.04367077566071563), 'ild_cats@10': np.float32(0.89061403), 'coverage@10': 0.412328094302554}
+[10:27:15] MMR lambda=0.5: {'model': 'Hybrid-Switching', 'lambda': 0.5, 'ndcg@10': np.float64(0.0252387661171983), 'recall@10': np.float64(0.043097932833299483), 'ild_cats@10': np.float32(0.90036845), 'coverage@10': 0.4156843483955468}
+[10:28:18] MMR lambda=0.25: {'model': 'Hybrid-Switching', 'lambda': 0.25, 'ndcg@10': np.float64(0.02124334829749993), 'recall@10': np.float64(0.03505920825458193), 'ild_cats@10': np.float32(0.9220651), 'coverage@10': 0.40905370006548786}
+[10:28:18] === stage session
+[10:28:31] session gap=0.25 {'model': 'S-Pop', 'hr@20': 0.07551707551707551, 'mrr@20': 0.021300640960005505, 'events': 10395, 'gap_days': 0.25, 'train_sessions': 133980, 'test_sessions': 6544}
+[10:28:31] session gap=0.25 {'model': 'Markov-1', 'hr@20': 0.10957190957190957, 'mrr@20': 0.04198051809863201, 'events': 10395, 'gap_days': 0.25, 'train_sessions': 133980, 'test_sessions': 6544}
+[10:28:35] session gap=0.25 {'model': 'SKNN', 'hr@20': 0.11034151034151034, 'mrr@20': 0.03885657209042544, 'events': 10395, 'gap_days': 0.25, 'train_sessions': 133980, 'test_sessions': 6544}
+[10:28:38] session gap=0.25 {'model': 'V-SKNN', 'hr@20': 0.11188071188071189, 'mrr@20': 0.03944702359070498, 'events': 10395, 'gap_days': 0.25, 'train_sessions': 133980, 'test_sessions': 6544}
+[10:28:38] session gap=0.25 {'model': 'ItemKNN (prefix)', 'hr@20': 0.12977392977392976, 'mrr@20': 0.039980385033447724, 'events': 10395, 'gap_days': 0.25, 'train_sessions': 133980, 'test_sessions': 6544}
+[10:28:39] session gap=0.25 {'model': 'Markov-1 (shuffled test order)', 'hr@20': 0.10101010101010101, 'mrr@20': 0.03676952988455899, 'events': 10395, 'gap_days': 0.25, 'train_sessions': 133980, 'test_sessions': 6544}
+[10:28:42] session gap=0.25 {'model': 'V-SKNN (shuffled test order)', 'hr@20': 0.1063011063011063, 'mrr@20': 0.036152881469113225, 'events': 10395, 'gap_days': 0.25, 'train_sessions': 133980, 'test_sessions': 6544}
+[10:28:54] session gap=1.0 {'model': 'S-Pop', 'hr@20': 0.07374330186272009, 'mrr@20': 0.02051127215344646, 'events': 11757, 'gap_days': 1.0, 'train_sessions': 143537, 'test_sessions': 7215}
+[10:28:55] session gap=1.0 {'model': 'Markov-1', 'hr@20': 0.10631963936378327, 'mrr@20': 0.040181800996858544, 'events': 11757, 'gap_days': 1.0, 'train_sessions': 143537, 'test_sessions': 7215}
+[10:28:59] session gap=1.0 {'model': 'SKNN', 'hr@20': 0.10904142213149613, 'mrr@20': 0.03737525767259848, 'events': 11757, 'gap_days': 1.0, 'train_sessions': 143537, 'test_sessions': 7215}
+[10:29:03] session gap=1.0 {'model': 'V-SKNN', 'hr@20': 0.10887131070851408, 'mrr@20': 0.038056973095429866, 'events': 11757, 'gap_days': 1.0, 'train_sessions': 143537, 'test_sessions': 7215}
+[10:29:03] session gap=1.0 {'model': 'ItemKNN (prefix)', 'hr@20': 0.12511695160330016, 'mrr@20': 0.03856613618104435, 'events': 11757, 'gap_days': 1.0, 'train_sessions': 143537, 'test_sessions': 7215}
+[10:29:04] session gap=1.0 {'model': 'Markov-1 (shuffled test order)', 'hr@20': 0.099004848175555, 'mrr@20': 0.037725936617983936, 'events': 11757, 'gap_days': 1.0, 'train_sessions': 143537, 'test_sessions': 7215}
+[10:29:08] session gap=1.0 {'model': 'V-SKNN (shuffled test order)', 'hr@20': 0.10708514076720252, 'mrr@20': 0.03648200477292611, 'events': 11757, 'gap_days': 1.0, 'train_sessions': 143537, 'test_sessions': 7215}
+[10:29:20] session gap=7.0 {'model': 'S-Pop', 'hr@20': 0.06492313345991303, 'mrr@20': 0.017121850628569732, 'events': 16327, 'gap_days': 7.0, 'train_sessions': 157945, 'test_sessions': 8420}
+[10:29:21] session gap=7.0 {'model': 'Markov-1', 'hr@20': 0.09352606112574263, 'mrr@20': 0.03319562286668095, 'events': 16327, 'gap_days': 7.0, 'train_sessions': 157945, 'test_sessions': 8420}
+[10:29:27] session gap=7.0 {'model': 'SKNN', 'hr@20': 0.0946285294297789, 'mrr@20': 0.031428596430070274, 'events': 16327, 'gap_days': 7.0, 'train_sessions': 157945, 'test_sessions': 8420}
+[10:29:34] session gap=7.0 {'model': 'V-SKNN', 'hr@20': 0.09517976358179703, 'mrr@20': 0.031958327562130906, 'events': 16327, 'gap_days': 7.0, 'train_sessions': 157945, 'test_sessions': 8420}
+[10:29:35] session gap=7.0 {'model': 'ItemKNN (prefix)', 'hr@20': 0.11079806455564402, 'mrr@20': 0.03311343015573041, 'events': 16327, 'gap_days': 7.0, 'train_sessions': 157945, 'test_sessions': 8420}
+[10:29:36] session gap=7.0 {'model': 'Markov-1 (shuffled test order)', 'hr@20': 0.0850125558890182, 'mrr@20': 0.02822829784030399, 'events': 16327, 'gap_days': 7.0, 'train_sessions': 157945, 'test_sessions': 8420}
+[10:29:42] session gap=7.0 {'model': 'V-SKNN (shuffled test order)', 'hr@20': 0.08758498193176946, 'mrr@20': 0.02921838429178642, 'events': 16327, 'gap_days': 7.0, 'train_sessions': 157945, 'test_sessions': 8420}
+[10:29:42] === stage covid
+  content tf-idf blocks ready [40s]
+  content embeddings ready [371s]
+[10:35:57] covid evaluator: {'users': 18553, 'cold_users': 10422, 'relevant_pairs': 45048, 'items': 12905}
+[10:35:57] fitted Pop on covid/test [0s]
+[10:35:57] fitted GeoPop on covid/test [0s]
+[10:36:04] fitted ItemKNN on covid/test [7s]
+[10:38:01] fitted EASE on covid/test [117s]
+[10:38:29] fitted ALS on covid/test [28s]
+[10:38:30] fitted Content on covid/test [0s]
+[10:38:30] fitted UserKNN on covid/test [0s]
+[10:41:17] covid done
+[10:41:17] done; cold user threshold = 4

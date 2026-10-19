@@ -1,0 +1,527 @@
+{
+  "integrity": {
+    "review_no_business": 0,
+    "review_no_user": 33,
+    "tip_no_user": 0,
+    "bad_stars": 0
+  },
+  "n_business": 150346,
+  "n_restaurants": 52268,
+  "candidate_metro": "Philadelphia, PA",
+  "per_metro": [
+    {
+      "metro": "Philadelphia, PA",
+      "restaurants": 16944,
+      "open_now": 11191.0,
+      "reviews": 1320594,
+      "users": 370227,
+      "kcore_users": 50770.0,
+      "kcore_items": 11496.0,
+      "kcore_inter": 751213.0,
+      "states": "DE,NJ,NV,PA",
+      "density_%": 0.021051608709459477
+    },
+    {
+      "metro": "Tampa, FL",
+      "restaurants": 8732,
+      "open_now": 5920.0,
+      "reviews": 792139,
+      "users": 253875,
+      "kcore_users": 29826.0,
+      "kcore_items": 6224.0,
+      "kcore_inter": 412446.0,
+      "states": "FL,MT",
+      "density_%": 0.03573285625710331
+    },
+    {
+      "metro": "New Orleans, LA",
+      "restaurants": 3640,
+      "open_now": 2343.0,
+      "reviews": 558340,
+      "users": 221333,
+      "kcore_users": 21543.0,
+      "kcore_items": 2550.0,
+      "kcore_inter": 237141.0,
+      "states": "LA",
+      "density_%": 0.06930286486430397
+    },
+    {
+      "metro": "Nashville, TN",
+      "restaurants": 4351,
+      "open_now": 3028.0,
+      "reviews": 434697,
+      "users": 169129,
+      "kcore_users": 15709.0,
+      "kcore_items": 2909.0,
+      "kcore_inter": 189595.0,
+      "states": "NC,TN",
+      "density_%": 0.05907170125427427
+    },
+    {
+      "metro": "Saint Louis, MO",
+      "restaurants": 5187,
+      "open_now": 3411.0,
+      "reviews": 389674,
+      "users": 122746,
+      "kcore_users": 14010.0,
+      "kcore_items": 3397.0,
+      "kcore_inter": 202766.0,
+      "states": "HI,IL,MO,XMS",
+      "density_%": 0.0612037219082834
+    },
+    {
+      "metro": "Indianapolis, IN",
+      "restaurants": 4150,
+      "open_now": 2836.0,
+      "reviews": 335843,
+      "users": 94917,
+      "kcore_users": 12011.0,
+      "kcore_items": 2925.0,
+      "kcore_inter": 193297.0,
+      "states": "IN",
+      "density_%": 0.08525977864490612
+    },
+    {
+      "metro": "Tucson, AZ",
+      "restaurants": 2666,
+      "open_now": 1798.0,
+      "reviews": 266720,
+      "users": 85085,
+      "kcore_users": 10089.0,
+      "kcore_items": 1937.0,
+      "kcore_inter": 139272.0,
+      "states": "AZ,CO",
+      "density_%": 0.11758243080779597
+    },
+    {
+      "metro": "Reno, NV",
+      "restaurants": 1664,
+      "open_now": 1069.0,
+      "reviews": 243315,
+      "users": 86750,
+      "kcore_users": 8657.0,
+      "kcore_items": 1354.0,
+      "kcore_inter": 117907.0,
+      "states": "NV",
+      "density_%": 0.16855672245621814
+    },
+    {
+      "metro": "Santa Barbara, CA",
+      "restaurants": 1155,
+      "open_now": 666.0,
+      "reviews": 210567,
+      "users": 105940,
+      "kcore_users": 6364.0,
+      "kcore_items": 904.0,
+      "kcore_inter": 67632.0,
+      "states": "CA",
+      "density_%": 0.17208711620642902
+    },
+    {
+      "metro": "Boise, ID",
+      "restaurants": 1302,
+      "open_now": 940.0,
+      "reviews": 100065,
+      "users": 37870,
+      "kcore_users": 3690.0,
+      "kcore_items": 889.0,
+      "kcore_inter": 43966.0,
+      "states": "ID",
+      "density_%": 0.20294385716841146
+    },
+    {
+      "metro": "Edmonton, AB",
+      "restaurants": 2410,
+      "open_now": 1734.0,
+      "reviews": 68882,
+      "users": 16492,
+      "kcore_users": 2216.0,
+      "kcore_items": 1210.0,
+      "kcore_inter": 37197.0,
+      "states": "AB",
+      "density_%": 0.17330671076030324
+    },
+    {
+      "metro": "(rải rác)",
+      "restaurants": 67,
+      "open_now": 51.0,
+      "reviews": 3635,
+      "users": 3199,
+      "kcore_users": NaN,
+      "kcore_items": NaN,
+      "kcore_inter": NaN,
+      "states": "AZ,CA,IL,MO,NV,TN",
+      "density_%": 1.6959590916937664
+    }
+  ],
+  "dup_pairs": 42641,
+  "kcore_table": [
+    {
+      "lọc": "không lọc",
+      "users": 370227,
+      "items": 16944,
+      "interactions": 1271696,
+      "density_%": 0.020272124959968604,
+      "tb/user": 3.43490885321708,
+      "tb/item": 75.05288007554296
+    },
+    {
+      "lọc": "k-core user≥2, item≥2",
+      "users": 156894,
+      "items": 16923,
+      "interactions": 1058348,
+      "density_%": 0.03986068920600047,
+      "tb/user": 6.745624434331459,
+      "tb/item": 62.539029722862374
+    },
+    {
+      "lọc": "k-core user≥3, item≥5",
+      "users": 97208,
+      "items": 15678,
+      "interactions": 934795,
+      "density_%": 0.06133716694514467,
+      "tb/user": 9.61644103365978,
+      "tb/item": 59.62463324403623
+    },
+    {
+      "lọc": "k-core user≥5, item≥5",
+      "users": 52529,
+      "items": 14951,
+      "interactions": 781583,
+      "density_%": 0.09951893732691584,
+      "tb/user": 14.879076319747186,
+      "tb/item": 52.27630258845562
+    },
+    {
+      "lọc": "k-core user≥5, item≥10",
+      "users": 50770,
+      "items": 11496,
+      "interactions": 751213,
+      "density_%": 0.12870907714995608,
+      "tb/user": 14.796395509158952,
+      "tb/item": 65.34559846903271
+    },
+    {
+      "lọc": "k-core user≥10, item≥10",
+      "users": 20048,
+      "items": 9693,
+      "interactions": 538353,
+      "density_%": 0.27703706091452934,
+      "tb/user": 26.85320231444533,
+      "tb/item": 55.540389972144844
+    },
+    {
+      "lọc": "k-core user≥10, item≥20",
+      "users": 17382,
+      "items": 6039,
+      "interactions": 463977,
+      "density_%": 0.44200957497357957,
+      "tb/user": 26.69295823265447,
+      "tb/item": 76.8301043219076
+    }
+  ],
+  "share_users_1_review": 0.576205949322983,
+  "star_dist": {
+    "1": 0.12203152325713064,
+    "2": 0.0922059989179804,
+    "3": 0.12532790855676199,
+    "4": 0.25710704445087507,
+    "5": 0.4033275248172519
+  },
+  "split_proposal": {
+    "t1": "2019-02-18 18:47:33.200000",
+    "t2": "2020-02-23 23:33:07",
+    "table": [
+      {
+        "tập": "train",
+        "từ": "2005-05-25",
+        "đến": "2019-02-18",
+        "interactions": 600970,
+        "users": 47072,
+        "% user có trong train": 100.0,
+        "% user có ≥5 tương tác train": 83.81840584636302,
+        "% item có trong train": 100.0
+      },
+      {
+        "tập": "val",
+        "từ": "2019-02-18",
+        "đến": "2020-02-23",
+        "interactions": 75121,
+        "users": 18961,
+        "% user có trong train": 87.9383998734244,
+        "% user có ≥5 tương tác train": 57.196350403459725,
+        "% item có trong train": 90.47669759454746
+      },
+      {
+        "tập": "test",
+        "từ": "2020-02-23",
+        "đến": "2022-01-19",
+        "interactions": 75122,
+        "users": 16806,
+        "% user có trong train": 82.60740211829109,
+        "% user có ≥5 tương tác train": 51.7731762465786,
+        "% item có trong train": 81.17062910998109
+      }
+    ]
+  },
+  "gap_days_quantiles": {
+    "0.1": 0.003136574074074074,
+    "0.25": 0.021516203703703704,
+    "0.5": 12.025289351851852,
+    "0.75": 109.57716435185185,
+    "0.9": 421.7490115740742
+  },
+  "sessions": [
+    {
+      "ngưỡng (ngày)": 0.25,
+      "số phiên": 1009906,
+      "phiên ≥ 2 item": 153623,
+      "item trong phiên ≥2 (%)": 32.66606170028057,
+      "độ dài TB phiên ≥2": 2.7041068069234426
+    },
+    {
+      "ngưỡng (ngày)": 1,
+      "số phiên": 977879,
+      "phiên ≥ 2 item": 165100,
+      "item trong phiên ≥2 (%)": 36.087005070394184,
+      "độ dài TB phiên ≥2": 2.7796305269533614
+    },
+    {
+      "ngưỡng (ngày)": 3,
+      "số phiên": 927549,
+      "phiên ≥ 2 item": 178929,
+      "item trong phiên ≥2 (%)": 41.132157370944,
+      "độ dài TB phiên ≥2": 2.923371840227129
+    },
+    {
+      "ngưỡng (ngày)": 7,
+      "số phiên": 866939,
+      "phiên ≥ 2 item": 185623,
+      "item trong phiên ≥2 (%)": 46.42461720411168,
+      "độ dài TB phiên ≥2": 3.1805325848628674
+    },
+    {
+      "ngưỡng (ngày)": 30,
+      "số phiên": 729286,
+      "phiên ≥ 2 item": 184422,
+      "item trong phiên ≥2 (%)": 57.15454007876096,
+      "độ dài TB phiên ≥2": 3.941135005585017
+    },
+    {
+      "ngưỡng (ngày)": 90,
+      "số phiên": 616385,
+      "phiên ≥ 2 item": 176679,
+      "item trong phiên ≥2 (%)": 65.42365470993067,
+      "độ dài TB phiên ≥2": 4.7090486135873535
+    }
+  ],
+  "leakage": {
+    "corr(business.stars, mean review stars)": 0.9815931303459529,
+    "|business.stars − mean| trung bình": 0.1284142751744892,
+    "business.review_count / số review thực có (trung vị)": 0.975,
+    "user.review_count / số review thực có (trung vị)": 2.5,
+    "corr(user.average_stars, mean review stars)": 0.7881886272133483
+  },
+  "candidate_restaurants": 16944,
+  "candidate_open_share": 0.6604697828139755,
+  "attribute_coverage": [
+    {
+      "thuộc tính": "RestaurantsTakeOut",
+      "% có giá trị": 92.24504249291785
+    },
+    {
+      "thuộc tính": "BusinessAcceptsCreditCards",
+      "% có giá trị": 90.72237960339945
+    },
+    {
+      "thuộc tính": "RestaurantsDelivery",
+      "% có giá trị": 87.44688385269122
+    },
+    {
+      "thuộc tính": "BusinessParking",
+      "% có giá trị": 86.35505193578848
+    },
+    {
+      "thuộc tính": "RestaurantsPriceRange2",
+      "% có giá trị": 84.85599622285174
+    },
+    {
+      "thuộc tính": "RestaurantsReservations",
+      "% có giá trị": 81.30311614730878
+    },
+    {
+      "thuộc tính": "OutdoorSeating",
+      "% có giá trị": 79.8748819641171
+    },
+    {
+      "thuộc tính": "HasTV",
+      "% có giá trị": 78.67091595845137
+    },
+    {
+      "thuộc tính": "RestaurantsGoodForGroups",
+      "% có giá trị": 78.47025495750708
+    },
+    {
+      "thuộc tính": "GoodForKids",
+      "% có giá trị": 77.65580736543909
+    },
+    {
+      "thuộc tính": "Ambience",
+      "% có giá trị": 77.24268177525968
+    },
+    {
+      "thuộc tính": "Alcohol",
+      "% có giá trị": 76.83545797922568
+    },
+    {
+      "thuộc tính": "RestaurantsAttire",
+      "% có giá trị": 74.55736543909349
+    },
+    {
+      "thuộc tính": "WiFi",
+      "% có giá trị": 71.15203021718602
+    },
+    {
+      "thuộc tính": "BikeParking",
+      "% có giá trị": 66.34796978281398
+    },
+    {
+      "thuộc tính": "NoiseLevel",
+      "% có giá trị": 66.25354107648725
+    },
+    {
+      "thuộc tính": "Caters",
+      "% có giá trị": 64.88432483474976
+    },
+    {
+      "thuộc tính": "GoodForMeal",
+      "% có giá trị": 50.89707271010388
+    },
+    {
+      "thuộc tính": "RestaurantsTableService",
+      "% có giá trị": 34.30712936732767
+    },
+    {
+      "thuộc tính": "WheelchairAccessible",
+      "% có giá trị": 23.38290840415486
+    },
+    {
+      "thuộc tính": "HappyHour",
+      "% có giá trị": 21.281869688385267
+    },
+    {
+      "thuộc tính": "DogsAllowed",
+      "% có giá trị": 17.115203021718603
+    },
+    {
+      "thuộc tính": "BusinessAcceptsBitcoin",
+      "% có giá trị": 12.553116147308781
+    },
+    {
+      "thuộc tính": "Music",
+      "% có giá trị": 8.899905571293672
+    },
+    {
+      "thuộc tính": "BYOB",
+      "% có giá trị": 7.276912181303116
+    },
+    {
+      "thuộc tính": "Corkage",
+      "% có giá trị": 6.981822474032105
+    },
+    {
+      "thuộc tính": "DriveThru",
+      "% có giá trị": 6.970018885741265
+    },
+    {
+      "thuộc tính": "BestNights",
+      "% có giá trị": 6.916902738432483
+    },
+    {
+      "thuộc tính": "CoatCheck",
+      "% có giá trị": 5.925401322001889
+    },
+    {
+      "thuộc tính": "GoodForDancing",
+      "% có giá trị": 5.41194523135033
+    },
+    {
+      "thuộc tính": "ByAppointmentOnly",
+      "% có giá trị": 5.087346553352219
+    },
+    {
+      "thuộc tính": "Smoking",
+      "% có giá trị": 5.075542965061379
+    },
+    {
+      "thuộc tính": "BYOBCorkage",
+      "% có giá trị": 4.727337110481587
+    },
+    {
+      "thuộc tính": "AgesAllowed",
+      "% có giá trị": 0.2065627950897073
+    },
+    {
+      "thuộc tính": "DietaryRestrictions",
+      "% có giá trị": 0.04131255901794145
+    },
+    {
+      "thuộc tính": "Open24Hours",
+      "% có giá trị": 0.023607176581680833
+    },
+    {
+      "thuộc tính": "RestaurantsCounterService",
+      "% có giá trị": 0.023607176581680833
+    },
+    {
+      "thuộc tính": "AcceptsInsurance",
+      "% có giá trị": 0.017705382436260624
+    },
+    {
+      "thuộc tính": "HairSpecializesIn",
+      "% có giá trị": 0.0
+    }
+  ],
+  "attribute_formats": {
+    "boolean dạng chuỗi": 159948,
+    "số dạng chuỗi": 14378,
+    "chuỗi unicode Python u'...'": 38360,
+    "dict Python {...}": 39031,
+    "chuỗi có dấu nháy '...'": 12270,
+    "chuỗi 'None'": 2258
+  },
+  "hours": {
+    "% nhà hàng có hours": 84.42516525023606,
+    "số ô ngày có giá trị": 93716,
+    "% ô đúng mẫu H:M-H:M": 100.0,
+    "% ô '0:0-0:0'": 5.610568099364036,
+    "% ô qua đêm (end < start, khác 0:0)": 8.693286098425029,
+    "% ô kết thúc lúc 0:0 (nửa đêm)": 5.3107260233044515
+  },
+  "n_categories": 511,
+  "price_dist": {
+    "2": 7494,
+    "1": 6172,
+    "nan": 2563,
+    "3": 646,
+    "4": 66,
+    "None": 3
+  },
+  "tips": {
+    "pairs": 150294,
+    "new_pairs": 95568,
+    "kcore_reviews": 751213,
+    "kcore_reviews_tips": 834289,
+    "kcore_users_reviews": 50770,
+    "kcore_users_reviews_tips": 56109
+  },
+  "checkins_total": 2167173,
+  "checkin_peak_hour": 23,
+  "friends": {
+    "users": 370227,
+    "share_with_any_friend": 0.5748176118975655,
+    "edges_within_metro": 2033962,
+    "share_with_friend_in_metro": 0.4282291675107434
+  },
+  "review_text_len_median": 412.0
+}

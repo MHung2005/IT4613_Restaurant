@@ -1,0 +1,46 @@
+{
+  "Pop": {},
+  "BayesRating": {
+    "prior_weight": 100
+  },
+  "GeoPop": {
+    "scale_km": 5.0
+  },
+  "ItemKNN": {
+    "k": 200,
+    "shrink": 10,
+    "similarity": "cosine"
+  },
+  "UserKNN": {
+    "k": 300,
+    "shrink": 10
+  },
+  "EASE": {
+    "lam": 200
+  },
+  "ALS": {
+    "factors": 256,
+    "alpha": 20,
+    "reg": 0.05
+  },
+  "BPR": {
+    "factors": 64,
+    "lr": 0.05,
+    "iterations": 100
+  },
+  "FunkSVD": {
+    "factors": 64,
+    "reg": 0.1
+  },
+  "SVD++": {
+    "factors": 64,
+    "reg": 0.1,
+    "epochs": 15
+  },
+  "Content": {
+    "name": "Content-text",
+    "weights": {
+      "text": 1
+    }
+  }
+}
