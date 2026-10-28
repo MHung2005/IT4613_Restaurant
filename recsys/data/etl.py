@@ -1,122 +1,178 @@
-"""Build the processed Parquet tables for the chosen metro (Phase 1).
+"""Build the four processed tables of the project from the raw Yelp JSON files.
 
 Outputs in ``data/processed/``:
 
-* ``restaurants.parquet``  one row per restaurant, parsed attributes/hours (D7, D8)
-* ``reviews.parquet``      every review of the metro (no text), local time
-* ``interactions.parquet`` one row per (user, restaurant): latest review kept (D2), local time
-* ``reviews_text.parquet`` every review text of the metro (content model input, filtered by date later)
-* ``tips.parquet``         tips of the metro (implicit signal, ablation only)
-* ``checkin_hist.parquet`` check-ins per restaurant x local weekday x hour
-* ``users.parquet``        display name and join date of the metro's users
+* ``restaurants.parquet``  one row per restaurant of the metro: location, Yelp stars, parsed attributes/hours (D7, D8)
+* ``users.parquet``        users with at least one review of a metro restaurant: display name, join date
+* ``interactions.parquet`` every review (user, restaurant, stars, date) in local time, without text;
+                           the temporal split deduplicates repeat visits within its own fit period (D2, D4)
+* ``item_context.parquet`` per-restaurant features from reviews and tips written before ``CUTOFF``:
+                           counts, mean review stars, a review document, a tip document and 3 review snippets
 
-Usage: ``python -m recsys.data.etl [--rebuild-db]``
+Usage: ``python -m recsys.data.etl``
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import time
+from collections import Counter
 
+import duckdb
+import numpy as np
 import pandas as pd
 
-from recsys.config import LOCAL_TZ, METRO, PROCESSED
+from recsys.config import CUTOFF, LOCAL_TZ, METRO, PROCESSED, RAW, TABLES
 from recsys.data.parsing import parse_attributes, parse_hours
-from recsys.data.raw_db import assign_metros, connect, raw
+
+REVIEWS_PER_DOC = 30  # most recent reviews concatenated into a restaurant's review document
+TIPS_PER_DOC = 30
+SNIPPETS = 3
 
 
-def to_local(ts: pd.Series) -> pd.Series:
-    """Raw timestamps are UTC (D7); return naive local wall-clock time."""
-    return pd.to_datetime(ts).dt.tz_localize("UTC").dt.tz_convert(LOCAL_TZ).dt.tz_localize(None)
+def raw(name: str) -> str:
+    return (RAW / f"yelp_academic_dataset_{name}.json").as_posix()
 
 
-def build(rebuild_db: bool = False) -> None:
-    t0 = time.time()
-    PROCESSED.mkdir(parents=True, exist_ok=True)
-    con = connect(rebuild=rebuild_db)
-    if "name" not in con.sql("DESCRIBE users").df().column_name.tolist():
-        con.close()
-        con = connect(rebuild=True)
+def local_ts(col: str) -> str:
+    """SQL expression: raw UTC timestamp (D7) -> naive local wall-clock time."""
+    return f"timezone('{LOCAL_TZ}', {col} AT TIME ZONE 'UTC')::TIMESTAMP"
 
-    metros = assign_metros(con)
-    con.register("metros_df", metros[metros.metro == METRO][["business_id"]])
-    con.sql("""
-        CREATE OR REPLACE TEMP TABLE resto AS
-        SELECT b.* FROM business b JOIN metros_df USING (business_id)
-        WHERE list_contains(b.cat_list, 'Restaurants')
-    """)
 
-    # ---- restaurants
-    b = con.sql("SELECT * FROM resto ORDER BY business_id").df()
+def assign_metros(b: pd.DataFrame) -> pd.Series:
+    """Data-driven metro areas: connected components of dense 0.5° lat/lon cells (D1)."""
+    cell = list(zip(np.floor(b.latitude / 0.5).astype(int), np.floor(b.longitude / 0.5).astype(int), strict=True))
+    cell = pd.Series(cell, index=b.index)
+    counts = cell.value_counts()
+    dense = set(counts[counts >= 50].index)
+    comp: dict[tuple, int] = {}
+    for start in sorted(dense):
+        if start in comp:
+            continue
+        cid, stack = len(set(comp.values())), [start]
+        comp[start] = cid
+        while stack:
+            r, c = stack.pop()
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    nb = (r + dr, c + dc)
+                    if nb in dense and nb not in comp:
+                        comp[nb] = cid
+                        stack.append(nb)
+    metro_id = cell.map(comp).fillna(-1).astype(int)
+    names = {}
+    for mid, g in b[metro_id >= 0].groupby(metro_id[metro_id >= 0]):
+        city, state = Counter(zip(g.city.str.strip().str.title(), g.state, strict=True)).most_common(1)[0][0]
+        names[mid] = f"{city}, {state}"
+    return metro_id.map(names).fillna("")
+
+
+def build_restaurants(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
+    b = con.sql(f"""
+        SELECT *, string_split(categories, ', ') AS cat_list
+        FROM read_json_auto('{raw("business")}', sample_size=-1) ORDER BY business_id
+    """).df()
+    b["cat_list"] = b.cat_list.apply(lambda c: list(c) if isinstance(c, (list, np.ndarray)) else [])
+    b = b[(assign_metros(b) == METRO) & b.cat_list.apply(lambda c: "Restaurants" in c)].reset_index(drop=True)
     attrs = pd.DataFrame([parse_attributes(a if isinstance(a, dict) else None) for a in b.attributes])
     hours = [parse_hours(h if isinstance(h, dict) else None) for h in b.hours]
     rest = pd.DataFrame({
         "business_id": b.business_id, "name": b.name, "address": b.address, "city": b.city.str.strip(),
         "state": b.state, "postal_code": b.postal_code, "latitude": b.latitude, "longitude": b.longitude,
         "yelp_stars": b.stars, "yelp_review_count": b.review_count, "is_open": b.is_open.astype(bool),
-        "categories": [[c for c in (lst if lst is not None else []) if c not in ("Restaurants", "Food")]
-                       for lst in b.cat_list],
+        "categories": [[c for c in lst if c not in ("Restaurants", "Food")] for lst in b.cat_list],
         "hours_json": [json.dumps(h) if h is not None else None for h in hours],
     })
-    rest = pd.concat([rest, attrs], axis=1)
-    rest.to_parquet(PROCESSED / "restaurants.parquet", index=False)
+    return pd.concat([rest, attrs], axis=1)
+
+
+def build_item_context(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
+    """Review/tip features per restaurant, using only text written before ``CUTOFF`` (no leakage into the test)."""
+    rv = con.sql(f"""
+        SELECT business_id, stars, date, text FROM review_text WHERE date < TIMESTAMP '{CUTOFF}'
+        ORDER BY business_id, date DESC
+    """).df()
+    tp = con.sql(f"""
+        SELECT business_id, date, text FROM tip_text WHERE date < TIMESTAMP '{CUTOFF}'
+        ORDER BY business_id, date DESC
+    """).df()
+    g = rv.groupby("business_id", sort=False)
+    ctx = pd.DataFrame({"n_reviews": g.size(), "avg_review_stars": g.stars.mean()})
+    ctx["review_doc"] = g.head(REVIEWS_PER_DOC).groupby("business_id").text.apply(" ".join)
+    snip = g.head(SNIPPETS).assign(text=lambda d: d.text.str.slice(0, 320).str.replace(r"\s+", " ", regex=True),
+                                   date=lambda d: d.date.dt.strftime("%Y-%m-%d"),
+                                   stars=lambda d: d.stars.astype(float))
+    ctx["snippets"] = snip.groupby("business_id")[["stars", "date", "text"]].apply(
+        lambda d: d.to_dict(orient="records"))
+    t = tp.groupby("business_id", sort=False)
+    tips = pd.DataFrame({"n_tips": t.size(), "tip_doc": t.head(TIPS_PER_DOC).groupby("business_id").text.apply(
+        " ".join)})
+    ctx = ctx.join(tips, how="outer")
+    rest_ids = con.sql("SELECT business_id FROM resto").df().business_id
+    ctx = ctx.reindex(rest_ids)
+    ctx[["n_reviews", "n_tips"]] = ctx[["n_reviews", "n_tips"]].fillna(0).astype(int)
+    ctx[["review_doc", "tip_doc"]] = ctx[["review_doc", "tip_doc"]].fillna("")
+    ctx["snippets"] = ctx.snippets.apply(lambda s: s if isinstance(s, list) else [])
+    ctx = ctx.rename_axis("business_id").reset_index()
+    return ctx[["business_id", "n_reviews", "avg_review_stars", "n_tips", "review_doc", "tip_doc", "snippets"]]
+
+
+def build() -> None:
+    t0 = time.time()
+    PROCESSED.mkdir(parents=True, exist_ok=True)
+    tmp = (PROCESSED / "_duckdb_tmp").as_posix()
+    con = duckdb.connect()
+    con.sql(f"SET memory_limit='8GB'; SET temp_directory='{tmp}'")
+
+    # ---- restaurants
+    rest = build_restaurants(con)
+    rest.to_parquet(TABLES["restaurants"], index=False)
+    con.register("resto", rest[["business_id"]])
     print(f"restaurants: {len(rest):,}", flush=True)
 
-    # ---- interactions (latest review per pair; drop reviews of unknown users, D11)
-    rv = con.sql("""
-        SELECT r.review_id, r.user_id, r.business_id, r.stars, r.date, r.useful, r.text_len
-        FROM review r JOIN resto x USING (business_id) SEMI JOIN users u USING (user_id)
-    """).df()
-    rv["date"] = to_local(rv.date)
-    n_raw = len(rv)
-    # every review (repeat visits included): splits deduplicate within their own fit period
-    rv.sort_values(["user_id", "date"]).to_parquet(PROCESSED / "reviews.parquet", index=False)
-    inter = rv.sort_values(["date", "review_id"]).drop_duplicates(["user_id", "business_id"], keep="last")
-    inter = inter.sort_values(["user_id", "date"]).reset_index(drop=True)
-    inter.to_parquet(PROCESSED / "interactions.parquet", index=False)
-    print(f"interactions: {len(inter):,} (from {n_raw:,} reviews)", flush=True)
-
-    # ---- review text for the content model
+    # ---- raw reviews and tips of the metro's restaurants (one pass over each JSON file)
     con.sql(f"""
-        COPY (
-            SELECT r.review_id, r.user_id, r.business_id, r.stars::TINYINT AS stars,
-                   timezone('{LOCAL_TZ}', r.date::TIMESTAMP AT TIME ZONE 'UTC')::TIMESTAMP AS date, r.text
-            FROM read_json('{raw("review")}', format='newline_delimited', columns={{
-                review_id:'VARCHAR', user_id:'VARCHAR', business_id:'VARCHAR', stars:'DOUBLE',
-                text:'VARCHAR', date:'TIMESTAMP'}}) r
-            SEMI JOIN resto x USING (business_id)
-        ) TO '{(PROCESSED / "reviews_text.parquet").as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)
+        CREATE TEMP TABLE review_text AS
+        SELECT r.review_id, r.user_id, r.business_id, r.stars::TINYINT AS stars, {local_ts('r.date')} AS date, r.text
+        FROM read_json('{raw("review")}', format='newline_delimited', columns={{
+            review_id:'VARCHAR', user_id:'VARCHAR', business_id:'VARCHAR', stars:'DOUBLE',
+            text:'VARCHAR', date:'TIMESTAMP'}}) r
+        SEMI JOIN resto USING (business_id)
     """)
-    print("reviews_text written", flush=True)
-
-    # ---- tips
-    tips = con.sql(f"""
-        SELECT t.user_id, t.business_id, t.date, t.text
+    con.sql(f"""
+        CREATE TEMP TABLE tip_text AS
+        SELECT t.user_id, t.business_id, {local_ts('t.date')} AS date, t.text
         FROM read_json('{raw("tip")}', format='newline_delimited', columns={{
             user_id:'VARCHAR', business_id:'VARCHAR', text:'VARCHAR', date:'TIMESTAMP'}}) t
-        SEMI JOIN resto x USING (business_id)
+        SEMI JOIN resto USING (business_id)
+    """)
+
+    # ---- users (only those who reviewed a metro restaurant; snapshot stats are NOT kept, D5)
+    users = con.sql(f"""
+        SELECT u.user_id, u.name, {local_ts('u.yelping_since')} AS yelping_since
+        FROM read_json('{raw("user")}', format='newline_delimited', maximum_object_size=100000000,
+                       columns={{user_id:'VARCHAR', name:'VARCHAR', yelping_since:'TIMESTAMP'}}) u
+        WHERE u.user_id IN (SELECT DISTINCT user_id FROM review_text)
+        ORDER BY u.user_id
     """).df()
-    tips["date"] = to_local(tips.date)
-    tips.to_parquet(PROCESSED / "tips.parquet", index=False)
-    print(f"tips: {len(tips):,}", flush=True)
+    users.to_parquet(TABLES["users"], index=False)
+    print(f"users: {len(users):,}", flush=True)
 
-    # ---- check-in histogram in local time
-    ck = con.sql("SELECT c.business_id, c.ts FROM checkin c SEMI JOIN resto x USING (business_id)").df()
-    ck["ts"] = to_local(ck.ts)
-    hist = (ck.assign(weekday=ck.ts.dt.weekday, hour=ck.ts.dt.hour)
-              .groupby(["business_id", "weekday", "hour"]).size().rename("n").reset_index())
-    hist.to_parquet(PROCESSED / "checkin_hist.parquet", index=False)
-    print(f"checkins: {len(ck):,}", flush=True)
+    # ---- interactions: every review of a known user (D11), no text
+    con.register("known_users", users[["user_id"]])
+    inter = con.sql("""
+        SELECT review_id, user_id, business_id, stars, date FROM review_text SEMI JOIN known_users USING (user_id)
+        ORDER BY user_id, date, review_id
+    """).df()
+    inter.to_parquet(TABLES["interactions"], index=False)
+    print(f"interactions: {len(inter):,}", flush=True)
 
-    # ---- users of the metro (display only; snapshot stats are NOT features, D5)
-    con.register("metro_users", inter[["user_id"]].drop_duplicates())
-    users = con.sql("SELECT user_id, name, yelping_since FROM users SEMI JOIN metro_users USING (user_id)").df()
-    users.to_parquet(PROCESSED / "users.parquet", index=False)
-    print(f"users: {len(users):,}  [{time.time() - t0:.0f}s]", flush=True)
+    # ---- item context from review and tip text
+    ctx = build_item_context(con)
+    ctx.to_parquet(TABLES["item_context"], index=False)
+    print(f"item_context: {len(ctx):,} restaurants (text before {CUTOFF})  [{time.time() - t0:.0f}s]", flush=True)
+    con.close()
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--rebuild-db", action="store_true")
-    build(ap.parse_args().rebuild_db)
+    build()

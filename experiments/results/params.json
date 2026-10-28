@@ -1,0 +1,17 @@
+{
+  "ItemKNN": {
+    "k": 200,
+    "shrink": 10,
+    "similarity": "cosine"
+  },
+  "ALS": {
+    "factors": 256,
+    "alpha": 20,
+    "reg": 0.05
+  },
+  "Content": {
+    "weights": {
+      "text": 1.0
+    }
+  }
+}

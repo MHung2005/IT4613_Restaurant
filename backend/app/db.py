@@ -1,77 +1,90 @@
-"""Application database: web users, their interactions and click-stream events.
+"""Application database (SQLite, ``data/app.db``): registered accounts and the ratings they give on the website.
 
-SQLite by default (zero setup); set ``DATABASE_URL`` (e.g. ``postgresql+psycopg://...``) for PostgreSQL.
+This is separate from the four Yelp tables of ``data/processed``: an account's signup form (``profile``) and
+ratings are what the recommenders use for a customer who has no Yelp history.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import sqlite3
+from collections.abc import Iterator
 from datetime import UTC, datetime
-
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, create_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+from pathlib import Path
 
 from recsys.config import DATA
 
-DATA.mkdir(parents=True, exist_ok=True)
-DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{(DATA / 'app.db').as_posix()}")
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite")
-                       else {}, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+DB_PATH = Path(os.environ.get("APP_DB", DATA / "app.db"))
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS accounts (
+    id            INTEGER PRIMARY KEY,
+    email         TEXT UNIQUE NOT NULL,
+    name          TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    yelp_user_id  TEXT,              -- set for the demo accounts of sample Yelp users
+    profile       TEXT NOT NULL,     -- JSON answers of the signup form
+    created_at    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS account_ratings (
+    account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    business_id TEXT NOT NULL,
+    stars       REAL NOT NULL,
+    created_at  TEXT NOT NULL,
+    PRIMARY KEY (account_id, business_id)
+);
+"""
 
 
-def now() -> datetime:
-    return datetime.now(UTC)
-
-
-class Base(DeclarativeBase):
-    pass
-
-
-class User(Base):
-    __tablename__ = "users"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
-    name: Mapped[str] = mapped_column(String(120))
-    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    yelp_user_id: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
-    prefs: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-
-
-class Interaction(Base):
-    """Explicit feedback given in the web app: rate (1-5), like, save, dismiss."""
-
-    __tablename__ = "interactions"
-    __table_args__ = (UniqueConstraint("user_id", "business_id", "kind"),)
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    business_id: Mapped[str] = mapped_column(String(32))
-    kind: Mapped[str] = mapped_column(String(16))
-    value: Mapped[float | None] = mapped_column(Float, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-
-
-class Event(Base):
-    """Implicit click-stream (view, click, search) used by the online session recommender."""
-
-    __tablename__ = "events"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    session_id: Mapped[str] = mapped_column(String(64), index=True)
-    kind: Mapped[str] = mapped_column(String(16))
-    business_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    payload: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def init_db() -> None:
-    Base.metadata.create_all(engine)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(DB_PATH) as con:
+        con.executescript(SCHEMA)
 
 
-def get_db():
-    db = SessionLocal()
+def get_db() -> Iterator[sqlite3.Connection]:
+    con = sqlite3.connect(DB_PATH, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
     try:
-        yield db
+        yield con
+        con.commit()
     finally:
-        db.close()
+        con.close()
+
+
+def create_account(con: sqlite3.Connection, email: str, name: str, password_hash: str, profile: dict,
+                   yelp_user_id: str | None = None) -> int:
+    cur = con.execute("INSERT INTO accounts (email, name, password_hash, yelp_user_id, profile, created_at) "
+                      "VALUES (?, ?, ?, ?, ?, ?)", (email, name, password_hash, yelp_user_id, json.dumps(profile),
+                                                     now()))
+    return int(cur.lastrowid)
+
+
+def get_account(con: sqlite3.Connection, *, account_id: int | None = None, email: str | None = None) -> dict | None:
+    row = con.execute("SELECT * FROM accounts WHERE id = ? OR email = ?", (account_id, email)).fetchone()
+    return None if row is None else dict(row) | {"profile": json.loads(row["profile"])}
+
+
+def set_profile(con: sqlite3.Connection, account_id: int, profile: dict) -> None:
+    con.execute("UPDATE accounts SET profile = ? WHERE id = ?", (json.dumps(profile), account_id))
+
+
+def ratings(con: sqlite3.Connection, account_id: int) -> list[tuple[str, float]]:
+    rows = con.execute("SELECT business_id, stars FROM account_ratings WHERE account_id = ? ORDER BY created_at",
+                       (account_id,)).fetchall()
+    return [(r["business_id"], float(r["stars"])) for r in rows]
+
+
+def set_rating(con: sqlite3.Connection, account_id: int, business_id: str, stars: float | None) -> None:
+    if stars is None:
+        con.execute("DELETE FROM account_ratings WHERE account_id = ? AND business_id = ?", (account_id, business_id))
+    else:
+        con.execute("INSERT INTO account_ratings VALUES (?, ?, ?, ?) ON CONFLICT (account_id, business_id) "
+                    "DO UPDATE SET stars = excluded.stars, created_at = excluded.created_at",
+                    (account_id, business_id, stars, now()))

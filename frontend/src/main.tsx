@@ -1,16 +1,26 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import "./index.css";
-import { Header } from "./components";
-import Auth from "./pages/Auth";
-import Home from "./pages/Home";
-import Lab from "./pages/Lab";
-import Me from "./pages/Me";
+import { Header, Spinner } from "./components";
+import Algo from "./pages/Algo";
+import Knowledge from "./pages/Knowledge";
+import Login from "./pages/Login";
+import Profile from "./pages/Profile";
+import Register from "./pages/Register";
 import Restaurant from "./pages/Restaurant";
-import Search from "./pages/Search";
-import Start from "./pages/Start";
-import { AppProvider } from "./state";
+import { AppProvider, useApp } from "./state";
+
+/** Recommendations are only shown to logged-in customers. */
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { user, ready } = useApp();
+  const loc = useLocation();
+  if (!ready) return <div className="mx-auto max-w-5xl p-6"><Spinner /></div>;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname)}`} replace />;
+  return <>{children}</>;
+}
+
+const guarded = (el: ReactNode) => <RequireAuth>{el}</RequireAuth>;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -19,14 +29,15 @@ createRoot(document.getElementById("root")!).render(
         <Header />
         <main>
           <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="/r/:id" element={<Restaurant />} />
-            <Route path="/login" element={<Auth />} />
-            <Route path="/start" element={<Start />} />
-            <Route path="/me" element={<Me />} />
-            <Route path="/lab" element={<Lab />} />
-            <Route path="*" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/cf-basic" element={guarded(<Algo key="cf_basic" algo="cf_basic" />)} />
+            <Route path="/cf-advanced" element={guarded(<Algo key="cf_advanced" algo="cf_advanced" />)} />
+            <Route path="/content" element={guarded(<Algo key="content" algo="content" />)} />
+            <Route path="/knowledge" element={guarded(<Knowledge />)} />
+            <Route path="/profile" element={guarded(<Profile />)} />
+            <Route path="/r/:id" element={guarded(<Restaurant />)} />
+            <Route path="*" element={<Navigate to="/cf-basic" replace />} />
           </Routes>
         </main>
         <footer className="border-t border-line py-6 text-center text-xs text-muted">

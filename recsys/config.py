@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get("RECSYS_DATA", ROOT / "data"))
 RAW = DATA / "raw"
-INTERIM = DATA / "interim"
 PROCESSED = DATA / "processed"
 ARTIFACTS = Path(os.environ.get("RECSYS_ARTIFACTS", ROOT / "artifacts"))
 RESULTS = ROOT / "experiments" / "results"
 DOCS = ROOT / "docs"
+
+# The four processed tables every other module reads (built by ``python -m recsys.data.etl``)
+TABLES = {name: PROCESSED / f"{name}.parquet" for name in ("restaurants", "users", "interactions", "item_context")}
 
 METRO = "Philadelphia, PA"  # D1
 LOCAL_TZ = "America/New_York"  # D7: raw timestamps are UTC
@@ -22,24 +23,9 @@ CITY_CENTER = (39.9526, -75.1652)  # Philadelphia City Hall, default location in
 LIKE_THRESHOLD = 4  # D2: relevant <=> stars >= 4
 MIN_ITEM_TRAIN = 10  # D3: item universe = restaurants with >= 10 users in the fit period
 COLD_USER_MAX = 4  # D3: users with <= 4 fit interactions are "cold"
-SESSION_GAP_DAYS = 1.0  # D6
 SEED = 42
 
-
-@dataclass(frozen=True)
-class Protocol:
-    """A temporal evaluation protocol (D4). Dates are local, half-open intervals."""
-
-    name: str
-    train_end: str  # fit period for tuning = [start, train_end)
-    val_end: str | None  # val = [train_end, val_end); test fit period = [start, val_end)
-    test_end: str  # test = [val_end or train_end, test_end)
-
-
-MAIN = Protocol("main", train_end="2019-01-01", val_end="2019-07-01", test_end="2020-01-01")
-COVID = Protocol("covid", train_end="2020-03-01", val_end=None, test_end="2022-02-01")
-PROTOCOLS = {p.name: p for p in (MAIN, COVID)}
-
-# The web app serves models fitted on everything before this date, so the "Lab" page can show
-# which recommendations a Yelp user really visited afterwards (the main test period).
-SERVING_CUTOFF = MAIN.val_end
+# D4: models are fitted on everything before CUTOFF and evaluated on the following six months.
+# ``item_context`` (review/tip text) only uses data before CUTOFF, so the content model never sees the future.
+CUTOFF = "2019-07-01"
+TEST_END = "2020-01-01"

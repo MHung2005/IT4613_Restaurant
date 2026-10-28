@@ -16,7 +16,7 @@ import scipy.sparse as sp
 from recsys.config import COLD_USER_MAX, LIKE_THRESHOLD, SEED
 from recsys.data.dataset import Split
 from recsys.eval import metrics as M
-from recsys.models.base import Recommender, history_centroid, mask_seen
+from recsys.models.base import Recommender, mask_seen
 
 
 def user_group(n_hist: np.ndarray) -> np.ndarray:
@@ -45,8 +45,6 @@ class Evaluator:
         self.relevant = [self.gt.indices[self.gt.indptr[i]:self.gt.indptr[i + 1]] for i in range(len(users))]
         self.n_hist = split.user_counts()[users]
         self.group = user_group(self.n_hist)
-        lat, lon = history_centroid(split.X[users], split.item_lat, split.item_lon)
-        self.lat, self.lon = lat, lon
         self.item_pop = split.item_popularity()
         self.item_vecs = item_vecs
 
@@ -58,8 +56,7 @@ class Evaluator:
         out = np.empty((len(self.users), kmax), dtype=np.int64)
         for s in range(0, len(self.users), self.batch_size):
             u = self.users[s:s + self.batch_size]
-            ctx = {"lat": self.lat[s:s + self.batch_size], "lon": self.lon[s:s + self.batch_size]}
-            scores = mask_seen(np.array(model.score(u, ctx), dtype=np.float32, copy=True), self.split.X[u])
+            scores = mask_seen(np.array(model.score(u), dtype=np.float32, copy=True), self.split.X[u])
             out[s:s + len(u)] = M.topk_from_scores(scores, kmax)
         return out
 

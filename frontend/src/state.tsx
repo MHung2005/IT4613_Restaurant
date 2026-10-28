@@ -1,129 +1,68 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, getToken, setToken, type Meta, type User } from "./api";
-
-type Place = { name: string; lat: number; lon: number };
+import { api, getToken, setToken, type Meta, type Place, type User } from "./api";
 
 type AppState = {
   meta: Meta | null;
   user: User | null;
+  ready: boolean; // false while the stored token is being checked
   place: Place;
   setPlace: (p: Place) => void;
   when: string; // "" = now (Philadelphia time), else "YYYY-MM-DDTHH:MM"
   setWhen: (w: string) => void;
-  sessionId: string;
   login: (token: string, user: User) => void;
   logout: () => void;
-  refreshUser: () => Promise<void>;
-  logView: (businessId: string) => void;
+  setUser: (u: User) => void;
+  /** Rate a restaurant (1-5) or remove the rating (null); saved on the account. */
+  rate: (businessId: string, stars: number | null) => Promise<void>;
 };
 
 const Ctx = createContext<AppState | null>(null);
 const DEFAULT_PLACE: Place = { name: "Center City (City Hall)", lat: 39.9526, lon: -75.1652 };
-const IDLE_MS = 30 * 60 * 1000;
-
-function newSessionId(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
-function readSession(): string {
-  try {
-    const raw = sessionStorage.getItem("philly-session");
-    if (raw) {
-      const { id, t } = JSON.parse(raw);
-      if (Date.now() - t < IDLE_MS) return id;
-    }
-  } catch {
-    /* ignore */
-  }
-  return newSessionId();
-}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [place, setPlaceState] = useState<Place>(() => {
-    try {
-      const p = localStorage.getItem("philly-place");
-      return p ? JSON.parse(p) : DEFAULT_PLACE;
-    } catch {
-      return DEFAULT_PLACE;
-    }
-  });
+  const [ready, setReady] = useState(false);
+  const [place, setPlace] = useState<Place>(DEFAULT_PLACE);
   const [when, setWhen] = useState("");
-  const [sessionId, setSessionId] = useState(readSession);
 
   useEffect(() => {
     api<Meta>("/meta").then(setMeta).catch(() => setMeta(null));
   }, []);
 
-  const refreshUser = useCallback(async () => {
-    if (!getToken()) return setUser(null);
-    try {
-      setUser(await api<User>("/me"));
-    } catch {
-      setToken(null);
-      setUser(null);
-    }
+  const login = useCallback((token: string, u: User) => {
+    setToken(token);
+    setUser(u);
+    setPlace(u.profile.location); // the area given in the signup form
+  }, []);
+
+  const logout = useCallback(() => {
+    setToken(null);
+    setUser(null);
+    setPlace(DEFAULT_PLACE);
   }, []);
 
   useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
-
-  const setPlace = (p: Place) => {
-    setPlaceState(p);
-    try {
-      localStorage.setItem("philly-place", JSON.stringify(p));
-    } catch {
-      /* ignore */
+    if (!getToken()) {
+      setReady(true);
+      return;
     }
-  };
+    api<User>("/me")
+      .then((u) => {
+        setUser(u);
+        setPlace(u.profile.location);
+      })
+      .catch(() => setToken(null))
+      .finally(() => setReady(true));
+  }, []);
 
-  const touchSession = useCallback(() => {
-    let id = sessionId;
-    try {
-      const raw = sessionStorage.getItem("philly-session");
-      const last = raw ? JSON.parse(raw).t : 0;
-      if (Date.now() - last > IDLE_MS && raw) {
-        id = newSessionId();
-        setSessionId(id);
-      }
-      sessionStorage.setItem("philly-session", JSON.stringify({ id, t: Date.now() }));
-    } catch {
-      /* ignore */
-    }
-    return id;
-  }, [sessionId]);
-
-  const logView = useCallback(
-    (businessId: string) => {
-      const id = touchSession();
-      api("/events", { body: { session_id: id, kind: "view", business_id: businessId } }).catch(() => {});
-    },
-    [touchSession],
-  );
+  const rate = useCallback(async (businessId: string, stars: number | null) => {
+    setUser(await api<User>(`/me/ratings/${businessId}`, { method: "PUT", body: { stars } }));
+  }, []);
 
   const value = useMemo<AppState>(
-    () => ({
-      meta,
-      user,
-      place,
-      setPlace,
-      when,
-      setWhen,
-      sessionId,
-      login: (token, u) => {
-        setToken(token);
-        setUser(u);
-      },
-      logout: () => {
-        setToken(null);
-        setUser(null);
-      },
-      refreshUser,
-      logView,
-    }),
-    [meta, user, place, when, sessionId, refreshUser, logView],
+    () => ({ meta, user, ready, place, setPlace, when, setWhen, login, logout, setUser, rate }),
+    [meta, user, ready, place, when, login, logout, rate],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

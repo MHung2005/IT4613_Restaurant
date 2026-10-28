@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 
 from recsys.models.kb import Constraint, Context, KnowledgeBase
-from recsys.models.session import SKNN, Markov, build_sessions
 
 
 def _restaurants():
@@ -51,16 +50,3 @@ def test_open_now_and_critique_cheaper():
     res = kb.critique("d", "cheaper", [], CTX)
     assert {it["business_id"] for it in res["items"]} == {"a", "b", "c"}
 
-
-def test_sessions_and_session_models():
-    df = pd.DataFrame({"user_id": ["u"] * 4 + ["v"] * 3, "iidx": [0, 1, 2, 3, 0, 1, 4],
-                       "date": pd.to_datetime(["2019-01-01 10:00", "2019-01-01 10:05", "2019-01-01 11:00",
-                                               "2019-03-01 00:00", "2019-02-01 00:00", "2019-02-01 00:01",
-                                               "2019-02-01 00:02"])})
-    sessions = build_sessions(df, gap_days=1.0)
-    assert [s.tolist() for s in sessions] == [[0, 1, 2], [0, 1, 4]]
-    sknn = SKNN(k=10).fit(sessions, 5)
-    scores = sknn.score_session(np.array([0, 1]))
-    assert scores[2] > 0 and scores[4] > 0 and scores[3] < 1e-3
-    mk = Markov().fit(sessions, 5)
-    assert np.argmax(mk.score_sessions([np.array([0])])[0]) == 1

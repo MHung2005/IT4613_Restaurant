@@ -18,17 +18,20 @@ export type Restaurant = {
   user_stars?: number;
 };
 
-export type Row = { key: string; title: string; method: string; items: Restaurant[] };
+export type AlgoKey = "cf_basic" | "cf_advanced" | "content";
 
-export type User = {
-  id: number;
-  name: string;
-  email: string | null;
-  yelp_user_id: string | null;
-  prefs: { categories?: string[]; price_max?: number | null; attributes?: string[] };
-  n_interactions: number;
-  n_yelp_history: number;
+export type AlgoInfo = { title: string; method: string; description: string };
+
+export type Recommendation = AlgoInfo & {
+  algorithm: AlgoKey;
+  n_history: number;
+  items: Restaurant[];
+  hits?: number;
+  n_future_likes?: number;
+  ms: number;
 };
+
+export type Persona = { yelp_user_id: string; name: string; group: string; n_history: number; n_test_likes: number };
 
 export type Meta = {
   city_center: [number, number];
@@ -37,11 +40,37 @@ export type Meta = {
   cutoff: string;
   n_restaurants: number;
   n_cf_items: number;
+  algorithms: Record<AlgoKey, AlgoInfo>;
   constraint_labels: Record<string, string>;
   critiques: Record<string, string>;
 };
 
 export type ConstraintIn = { key: string; value: unknown; required: boolean };
+
+export type Place = { name: string; lat: number; lon: number };
+
+/** Answers of the signup form (editable later on the profile page). */
+export type UserProfile = {
+  location: Place;
+  categories: string[];
+  price_max: number | null;
+  attributes: string[];
+  ambience: string[];
+  meals: string[];
+  max_km: number;
+};
+
+export type User = {
+  id: number;
+  email: string;
+  name: string;
+  yelp_user_id: string | null;
+  profile: UserProfile;
+  ratings: { business_id: string; name: string; stars: number }[];
+  n_yelp_history: number;
+};
+
+export type AuthResp = { token: string; user: User };
 
 const TOKEN_KEY = "philly-token";
 

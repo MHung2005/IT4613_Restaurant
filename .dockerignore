@@ -4,12 +4,6 @@
 **/node_modules
 frontend/dist
 data/raw
-data/interim
-data/app.db
-data/processed/reviews*.parquet
 data/processed/interactions.parquet
-data/processed/tips.parquet
-data/processed/checkin_hist.parquet
-artifacts/cache
 experiments
 docs

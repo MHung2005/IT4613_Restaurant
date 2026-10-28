@@ -1,7 +1,10 @@
 import numpy as np
+import pandas as pd
 import scipy.sparse as sp
 
-from recsys.models.base import mask_seen, mmr_select
+from recsys.data.dataset import Split
+from recsys.models.base import mask_seen
+from recsys.models.knn import ItemKNN
 
 
 def test_mask_seen_only_touches_history():
@@ -11,13 +14,17 @@ def test_mask_seen_only_touches_history():
     assert s[0, 0] == 1 and s[0, 2] == 1 and s[1, 1] == 1
 
 
-def test_mmr_pure_relevance_keeps_order_and_diversity_skips_duplicates():
-    rel = np.array([1.0, 0.9, 0.5])
-    v = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])  # item 1 duplicates item 0
-    assert mmr_select(rel, v, 2, lam=1.0).tolist() == [0, 1]
-    assert mmr_select(rel, v, 2, lam=0.3).tolist() == [0, 2]
+def _split(X: np.ndarray) -> Split:
+    n_u, n_i = X.shape
+    return Split(fit_end=pd.Timestamp("2019-07-01"), target_end=pd.Timestamp("2020-01-01"), target=pd.DataFrame(),
+                 users=np.arange(n_u).astype(str), items=np.arange(n_i).astype(str), X=sp.csr_matrix(X),
+                 item_lat=np.zeros(n_i), item_lon=np.zeros(n_i))
 
 
-def test_mmr_short_or_empty_pool():
-    assert mmr_select(np.array([0.2, 0.1]), np.eye(2), 5, lam=0.5).tolist() == [0, 1]
-    assert mmr_select(np.array([]), np.zeros((0, 2)), 5, lam=0.5).tolist() == []
+def test_itemknn_recommends_co_reviewed_item():
+    # items 0 and 1 are always reviewed together; item 2 never with them
+    X = np.array([[5, 4, 0], [4, 5, 0], [5, 5, 0], [0, 0, 3]], dtype=np.float32)
+    m = ItemKNN(k=2, shrink=0).fit(_split(X))
+    s = m.score_history(sp.csr_matrix(np.array([[5, 0, 0]], dtype=np.float32)))[0]
+    assert s[1] > s[2]
+    assert m.neighbours(0, 2)[0][0] == 1

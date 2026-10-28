@@ -13,12 +13,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INCLUDE_DIRS = ["recsys", "backend", "frontend/src", "scripts", "tests", "docs", "experiments/results",
-                "artifacts/serving", "artifacts/models"]
-INCLUDE_FILES = ["README.md", "pyproject.toml", "uv.lock", ".python-version", "Makefile", "Dockerfile",
-                 "docker-compose.yml", ".dockerignore", ".gitignore", "frontend/package.json",
+                "artifacts/serving"]
+INCLUDE_FILES = ["README.md", "pyproject.toml", "uv.lock", "Makefile", "Dockerfile", ".dockerignore", ".gitignore",
+                 "frontend/package.json",
                  "frontend/package-lock.json", "frontend/index.html", "frontend/vite.config.ts",
                  "frontend/tsconfig.json", "frontend/tailwind.config.js", "frontend/postcss.config.js",
-                 "data/processed/restaurants.parquet", "data/processed/users.parquet"]
+                 "data/processed/restaurants.parquet", "data/processed/users.parquet",
+                 "data/processed/interactions.parquet", "data/processed/item_context.parquet"]
 SKIP = {"__pycache__", ".pytest_cache", ".ruff_cache", "node_modules", ".locks"}
 
 

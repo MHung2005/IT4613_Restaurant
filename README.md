@@ -1,122 +1,118 @@
 # Ăn gì ở Philly — Hệ gợi ý nhà hàng trên Yelp Open Dataset
 
-Đồ án môn **Hệ gợi ý (IT4613)**, SOICT – HUST. Website full-stack gợi ý nhà hàng tại vùng đô thị
-Philadelphia, kết hợp lọc cộng tác (cơ bản và nâng cao), gợi ý dựa trên nội dung, dựa trên tri thức,
-dựa trên phiên và các phương pháp lai. Mọi mô hình được đánh giá offline bằng cùng một giao thức
-chia theo thời gian.
+Đồ án môn **Hệ gợi ý (IT4613)**, SOICT – HUST. Website gợi ý nhà hàng tại vùng đô thị Philadelphia với
+4 thuật toán, chọn qua thanh điều hướng:
 
-- Phân tích dữ liệu và các quyết định: [docs/eda/EDA_REPORT.md](docs/eda/EDA_REPORT.md), [docs/DATA_DECISIONS.md](docs/DATA_DECISIONS.md)
-- Kết quả thực nghiệm: [docs/RESULTS.md](docs/RESULTS.md)
-- Báo cáo đồ án: [docs/BAO_CAO.md](docs/BAO_CAO.md)
+| Tab | Thuật toán | Cài đặt |
+|---|---|---|
+| Lọc cộng tác cơ bản | Item-based kNN (cosine + shrinkage, top-k láng giềng) | `recsys/models/knn.py` |
+| Lọc cộng tác nâng cao | Phân rã ma trận ALS trên phản hồi ẩn, fold-in cho người dùng mới | `recsys/models/mf.py` |
+| Dựa trên nội dung | TF-IDF trên review + tip (bảng `item_context`), hồ sơ người dùng có trọng số | `recsys/models/content.py` |
+| Dựa trên tri thức | Lọc ràng buộc, xếp hạng MAUT, nới lỏng tối thiểu, critiquing | `recsys/models/kb.py` |
 
-## 1. Chạy nhanh (dành cho giảng viên)
+Chỉ khách hàng đã **đăng ký và đăng nhập** mới xem được gợi ý. Form đăng ký gồm 3 bước và là dữ liệu đầu vào
+để gợi ý ngay cho khách hàng mới:
 
-### Cách A — Docker (khuyến nghị)
+1. **Tài khoản**: họ tên, email, mật khẩu.
+2. **Sở thích**: khu vực hay ăn và bán kính tối đa, loại món yêu thích (bắt buộc), ngân sách, tiện ích quan tâm,
+   không khí, bữa ăn → điều kiện mặc định của gợi ý dựa trên tri thức và vị trí khi tính khoảng cách.
+3. **Chấm điểm quán**: chấm ít nhất 3 quán (gợi ý theo khu vực + loại món vừa chọn) → lịch sử cho lọc cộng tác
+   và gợi ý dựa trên nội dung (fold-in, không cần huấn luyện lại).
 
-Yêu cầu: Docker Desktop. Thư mục `artifacts/serving` (mô hình đã huấn luyện) và
-`data/processed/{restaurants,users}.parquet` phải có sẵn (đã kèm trong file nộp, hoặc tự tạo theo mục 3).
+Tài khoản và đánh giá lưu trong `data/app.db` (SQLite, tự tạo khi chạy; tách riêng khỏi 4 bảng dữ liệu Yelp).
+Trang đăng nhập cũng cho phép mở tài khoản demo của một người dùng Yelp thật (lịch sử Yelp trước mốc).
+
+Kết quả đánh giá offline: [docs/RESULTS.md](docs/RESULTS.md). Các quyết định dữ liệu: [docs/DATA_DECISIONS.md](docs/DATA_DECISIONS.md).
+
+## 1. Dữ liệu: 4 bảng
+
+`python -m recsys.data.etl` đọc file JSON gốc của Yelp và tạo 4 bảng trong `data/processed/`:
+
+| Bảng | Một dòng là | Nội dung chính |
+|---|---|---|
+| `restaurants.parquet` | một nhà hàng | tên, địa chỉ, toạ độ, sao Yelp, loại món, thuộc tính đã chuẩn hoá (giá, tiện ích, không khí…), giờ mở cửa |
+| `users.parquet` | một người dùng | `user_id`, tên hiển thị, ngày tham gia |
+| `interactions.parquet` | một review | `user_id`, `business_id`, số sao, thời điểm (giờ địa phương) — không có văn bản |
+| `item_context.parquet` | một nhà hàng | số review/tip, sao trung bình, văn bản 30 review và 30 tip gần nhất, 3 đoạn trích review — chỉ dùng dữ liệu trước mốc `2019-07-01` |
+
+Mốc thời gian (`recsys/config.py`): mô hình học từ mọi tương tác trước **2019-07-01**; giai đoạn
+2019-07-01 – 2020-01-01 dùng để đánh giá và để tô xanh trên web những quán người dùng Yelp thật sự đã đến sau mốc.
+
+## 2. Chạy nhanh
+
+Yêu cầu: Python 3.11 (khuyến nghị cài qua [uv](https://docs.astral.sh/uv/)), Node.js ≥ 18, và đã có
+`data/processed/*.parquet` cùng `artifacts/serving/` (kèm trong file nộp, hoặc tự tạo theo mục 3).
 
 ```bash
-docker compose up --build
-```
-
-Mở http://localhost:8000. Lệnh này chạy hai container: PostgreSQL (lưu tài khoản, phản hồi, click) và ứng dụng
-(API + giao diện đã build). Lần build đầu cần Internet để tải image và thư viện.
-Tài liệu API (Swagger): http://localhost:8000/docs.
-
-### Cách B — Chạy trực tiếp (Windows / Linux / macOS)
-
-Yêu cầu: Python 3.11 (khuyến nghị cài qua [uv](https://docs.astral.sh/uv/)), Node.js ≥ 18.
-
-```bash
-uv sync                       # tạo .venv với Python 3.11 và cài thư viện
+uv sync
 cd frontend && npm ci && npm run build && cd ..
 uv run uvicorn backend.app.main:app --port 8000
 ```
 
-Mở http://localhost:8000. Không cài PostgreSQL thì ứng dụng tự dùng SQLite (`data/app.db`).
+Mở http://localhost:8000 (tài liệu API: http://localhost:8000/docs). Hoặc dùng Docker: `docker build -t philly . && docker run -p 8000:8000 philly`.
 
-### Gợi ý kịch bản kiểm thử
+### Kịch bản dùng thử
 
-1. **Lab đánh giá** (`/lab`): chọn một user Yelp thật → xem 8 thuật toán gợi ý gì cho user đó. Quán tô xanh
-   là quán user **thực sự đến và chấm ≥ 4★ trong 6 tháng sau mốc huấn luyện** (mô hình chưa từng thấy).
-   Bấm “Dùng website với tư cách user này” để duyệt web bằng lịch sử của user đó.
-2. **Người dùng mới**: Đăng nhập → Tạo tài khoản → chọn loại món, ngân sách, tiện ích → chấm vài quán →
-   trang chủ được cá nhân hoá ngay (ALS fold-in, không cần huấn luyện lại).
-3. **Phản hồi trực tuyến**: bấm “Thích” hoặc “Không quan tâm” ở trang chủ, danh sách “Dành cho bạn” đổi ngay.
-4. **Phiên**: mở vài trang chi tiết nhà hàng rồi quay lại trang chủ → xuất hiện hàng “Tiếp tục khám phá” (V-SKNN).
-5. **Tìm theo yêu cầu** (`/search`): đặt ràng buộc rất chặt (ví dụ bán kính 0,5 km + Ethiopian + $ + đang mở)
-   → hệ thống đề xuất cách nới lỏng tối thiểu; bấm “rẻ hơn / gần hơn / loại món khác” trên một kết quả để phản biện.
-6. Đổi **vị trí** và **thời điểm** ở câu đầu trang (hoặc bấm lên bản đồ) để thấy gợi ý theo ngữ cảnh.
+1. Mở trang bất kỳ → bị chuyển tới **Đăng nhập**. Bấm **Đăng ký**, điền form 3 bước → vào thẳng tab lọc cộng tác cơ bản
+   với gợi ý dựa trên các quán vừa chấm; tab tri thức đã điền sẵn sở thích đã khai báo.
+2. Chấm thêm quán ở bất kỳ danh sách nào hoặc ở trang **Hồ sơ** → 3 tab dựa trên lịch sử thay đổi ngay.
+3. Đăng xuất, chọn một **người dùng Yelp mẫu** ở trang đăng nhập: quán tô xanh là quán user đó **thực sự đến và chấm
+   ≥ 4★ sau mốc** (mô hình chưa từng thấy).
+4. Tab **Dựa trên tri thức**: đặt ràng buộc rất chặt (bán kính 0,5 km + Ethiopian + $) → hệ thống đề xuất cách nới
+   lỏng tối thiểu; bấm “rẻ hơn / gần hơn / loại món khác” trên một kết quả để phản biện.
 
-## 2. Cấu trúc mã nguồn
+## 3. Build lại từ dữ liệu gốc
 
-```
-recsys/                    thư viện gợi ý (dùng chung cho thực nghiệm và web)
-  config.py                đường dẫn + các quyết định dữ liệu (thành phố, mốc thời gian, ngưỡng)
-  data/                    nạp JSON thô (DuckDB), ETL, parser attributes/hours, chia tập theo thời gian
-  models/                  baselines, knn (ItemKNN/UserKNN/EASE), mf (FunkSVD/SVD++), implicit_mf (ALS/BPR),
-                           content, kb (knowledge-based), session (SKNN/V-SKNN/Markov), hybrid (weighted/switching/LTR)
-  eval/                    metric + giao thức full-ranking
-  experiments/             run.py (mọi thí nghiệm), report.py (sinh docs/RESULTS.md)
-  serving/                 build.py (huấn luyện mô hình phục vụ web), service.py (logic gợi ý trực tuyến)
-backend/app/               FastAPI: auth JWT, CSDL (SQLAlchemy), REST API, phục vụ giao diện đã build
-frontend/                  React + TypeScript + Vite + Tailwind + Leaflet
-scripts/                   extract_yelp.py (giải nén), eda.py (báo cáo Pha 0)
-tests/                     pytest cho metric, parser, KB
-docs/                      EDA, quyết định dữ liệu, kết quả, báo cáo
-```
-
-## 3. Build lại toàn bộ từ dữ liệu gốc
-
-Cần bộ [Yelp Open Dataset](https://www.yelp.com/dataset) (file `Yelp-JSON.zip`, khoảng 4,3 GB), ổ đĩa trống khoảng 20 GB
-và RAM ≥ 12 GB. Thời gian trên laptop 16 nhân CPU: ETL vài phút, toàn bộ thực nghiệm khoảng 1–2 giờ.
+Cần bộ [Yelp Open Dataset](https://www.yelp.com/dataset) (`Yelp-JSON.zip`, khoảng 4,3 GB) và RAM ≥ 12 GB.
 
 ```bash
 uv sync
-uv run python -I scripts/extract_yelp.py path/to/Yelp-JSON.zip data/raw   # giải nén (stream, không ghi file tar trung gian)
-uv run python scripts/eda.py                         # Pha 0: docs/eda/EDA_REPORT.md
-uv run python -m recsys.data.etl                     # data/processed/*.parquet
-uv run python -u -m recsys.experiments.run           # thực nghiệm -> experiments/results/
-uv run python -m recsys.experiments.report           # docs/RESULTS.md
-uv run python -m recsys.serving.build                # artifacts/serving (mô hình cho web)
+uv run python -I scripts/extract_yelp.py path/to/Yelp-JSON.zip data/raw   # giải nén JSON vào data/raw
+uv run python -m recsys.data.etl                     # 4 bảng -> data/processed (≈ 1 phút)
+uv run python -m recsys.experiments.run              # đánh giá offline -> experiments/results, docs/RESULTS.md
+uv run python -m recsys.serving.build                # mô hình cho web -> artifacts/serving
 uv run pytest -q tests
 ```
 
-Lần chạy đầu tải mô hình embedding `all-MiniLM-L6-v2` (ONNX, khoảng 90 MB) vào `artifacts/models`.
-Có `Makefile` cho các bước trên (`make data`, `make experiments`, …).
+Có `Makefile` cho các bước trên (`make data`, `make experiments`, `make serving`, …).
 
-Đóng gói bài nộp (mã nguồn + mô hình đã huấn luyện + dữ liệu tối thiểu cho web, không kèm dữ liệu thô):
+## 4. Cấu trúc mã nguồn
 
-```bash
-uv run python scripts/package_submission.py
+```
+recsys/
+  config.py              đường dẫn 4 bảng, mốc thời gian, ngưỡng
+  data/etl.py            JSON gốc -> 4 bảng; parsing.py: parser attributes/hours; dataset.py: chia tập theo thời gian
+  models/                base, knn (CF cơ bản), mf (CF nâng cao), content, kb (tri thức)
+  eval/                  metric + giao thức xếp hạng trên toàn bộ catalog
+  experiments/run.py     đánh giá 3 thuật toán dựa trên lịch sử, sinh docs/RESULTS.md
+  serving/               build.py (huấn luyện mô hình cho web), service.py (logic gợi ý trực tuyến)
+backend/app/             FastAPI: main.py (REST API, phục vụ giao diện đã build), auth.py (mật khẩu PBKDF2,
+                         token ký HMAC), db.py (SQLite: tài khoản, câu trả lời form đăng ký, đánh giá)
+frontend/                React + TypeScript + Vite + Tailwind + Leaflet
+tests/                   pytest cho metric, parser, Item-kNN, knowledge-based, mật khẩu/token
 ```
 
-## 4. Gói phần mềm, mô hình và dữ liệu bên ngoài
+## 5. Thư viện và dữ liệu bên ngoài
 
 | Thành phần | Dùng để | Giấy phép |
 |---|---|---|
 | Yelp Open Dataset | dữ liệu (chỉ dùng cho học thuật, theo Dataset User Agreement) | Yelp ToS |
 | DuckDB, pandas, PyArrow, NumPy, SciPy | ETL, ma trận thưa | MIT / BSD / Apache-2.0 |
 | scikit-learn | TF-IDF, chuẩn hoá vector | BSD-3 |
-| implicit | ALS, BPR (phản hồi ẩn) | MIT |
-| LightGBM | LambdaMART (hybrid học xếp hạng) | MIT |
-| numba | tăng tốc SGD cho FunkSVD/SVD++ tự cài đặt | BSD-2 |
-| fastembed + `sentence-transformers/all-MiniLM-L6-v2` (ONNX) | embedding câu cho content-based và tìm kiếm ngữ nghĩa | Apache-2.0 |
-| FastAPI, Uvicorn, SQLAlchemy, PyJWT, bcrypt, psycopg | backend | MIT / BSD / Apache-2.0 / LGPL |
+| implicit | huấn luyện ALS | MIT |
+| FastAPI, Uvicorn | backend | MIT / BSD |
 | React, React Router, Vite, Tailwind CSS, Leaflet, react-leaflet | frontend | MIT / BSD-2 (Leaflet) |
-| OpenStreetMap tiles | nền bản đồ | ODbL |
-| Font Be Vietnam Pro (Google Fonts) | giao diện | OFL |
+| OpenStreetMap tiles, font Be Vietnam Pro | bản đồ, giao diện | ODbL / OFL |
 
-**Tự cài đặt** (không dùng thư viện gợi ý có sẵn): ItemKNN/UserKNN (cosine, adjusted cosine, shrinkage),
-EASE, FunkSVD và SVD++ (SGD + numba), fold-in người dùng mới cho ALS/MF, content-based đa khối đặc trưng,
-engine knowledge-based (lọc ràng buộc, nới lỏng tối thiểu, MAUT, critiquing), SKNN/V-SKNN/Markov,
-hybrid weighted/switching và pipeline học xếp hạng, toàn bộ metric và giao thức đánh giá.
+**Tự cài đặt**: Item-kNN (cosine/adjusted cosine, shrinkage), fold-in người dùng mới cho ALS, content-based theo
+hồ sơ có trọng số, engine knowledge-based (lọc ràng buộc, nới lỏng tối thiểu, MAUT, critiquing), toàn bộ metric
+và giao thức đánh giá.
 
-## 5. Ghi chú
+## 6. Ghi chú
 
-- Mốc dữ liệu của mô hình trên web là **2019-07-01**. Giai đoạn sau đó dùng làm “đáp án” cho trang Lab.
-  Trạng thái mở/đóng cửa của quán lấy từ ảnh chụp năm 2022 của Yelp.
-- Biến môi trường: `DATABASE_URL` (mặc định SQLite), `JWT_SECRET`, `RECSYS_DATA`, `RECSYS_ARTIFACTS`.
+- Trạng thái mở/đóng cửa của quán lấy từ ảnh chụp năm 2022 của Yelp; danh sách gợi ý chỉ gồm quán còn hoạt động.
+- Biến môi trường: `RECSYS_DATA`, `RECSYS_ARTIFACTS`, `APP_DB` (đường dẫn SQLite), `APP_SECRET` (khoá ký token —
+  đổi khi triển khai thật).
 - Khi chạy trên Windows trong thư mục có dấu tiếng Việt, `threadpoolctl` không nạp được DLL. Mã nguồn đã xử lý
   bằng cách đặt `OPENBLAS_NUM_THREADS=1` và bỏ bước kiểm tra BLAS của `implicit` (xem `recsys/__init__.py`).
+- `docs/BAO_CAO.md` và `docs/eda/` là báo cáo của phiên bản đầy đủ trước khi rút gọn (nhiều thuật toán hơn).

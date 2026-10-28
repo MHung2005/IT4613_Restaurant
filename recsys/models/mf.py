@@ -1,15 +1,13 @@
-"""Explicit-feedback matrix factorisation trained by SGD (implemented from scratch with numba).
+"""Advanced collaborative filtering: implicit-feedback matrix factorisation by Alternating Least Squares.
 
-* :class:`FunkSVD` - biased MF:  r_ui = mu + b_u + b_i + p_u . q_i
-* :class:`SVDpp`   - SVD++ (Koren, 2008): p_u is augmented with |N(u)|^-1/2 * sum_{j in N(u)} y_j
-
-Both optimise squared rating error, i.e. they are rating predictors. Ranking all items by the
-predicted rating is exactly the "RMSE vs Top-K" question of experiment E3.
+ALS (Hu, Koren & Volinsky, 2008) factorises the binary "has reviewed" matrix P ~ U V^T with confidence
+c_ui = 1 + alpha * p_ui, minimising sum_ui c_ui (p_ui - u_u . v_i)^2 + reg (|U|^2 + |V|^2).
+Training uses the ``implicit`` library; unseen users (web guests) are folded in with the closed-form
+ALS user update implemented here, so the web app personalises after a few ratings without retraining.
 """
 
 from __future__ import annotations
 
-import numba
 import numpy as np
 import scipy.sparse as sp
 
@@ -18,140 +16,55 @@ from recsys.data.dataset import Split
 from recsys.models.base import Recommender, to_binary
 
 
-@numba.njit(cache=True)
-def _sgd_epoch(users, items, ratings, order, mu, bu, bi, P, Q, lr, reg, reg_b):
-    loss = 0.0
-    for t in order:
-        u, i, r = users[t], items[t], ratings[t]
-        pred = mu + bu[u] + bi[i] + np.dot(P[u], Q[i])
-        e = r - pred
-        loss += e * e
-        bu[u] += lr * (e - reg_b * bu[u])
-        bi[i] += lr * (e - reg_b * bi[i])
-        pu = P[u].copy()
-        P[u] += lr * (e * Q[i] - reg * P[u])
-        Q[i] += lr * (e * pu - reg * Q[i])
-    return loss / len(order)
+def _skip_blas_check() -> None:
+    """implicit calls threadpoolctl to warn about BLAS threads; that crashes on non-ASCII paths."""
+    import implicit.cpu.als
+    import implicit.utils
+
+    implicit.utils.check_blas_config = lambda: None
+    implicit.cpu.als.check_blas_config = lambda: None
 
 
-@numba.njit(cache=True)
-def _svdpp_epoch(indptr, indices, ratings, user_order, mu, bu, bi, P, Q, Y, lr, reg, reg_b, seed):
-    np.random.seed(seed)
-    loss = 0.0
-    n = 0
-    f = P.shape[1]
-    for u in user_order:
-        s, e_ = indptr[u], indptr[u + 1]
-        if e_ == s:
-            continue
-        Nu = indices[s:e_]
-        norm = 1.0 / np.sqrt(e_ - s)
-        ysum = np.zeros(f)
-        for j in Nu:
-            ysum += Y[j]
-        ysum *= norm
-        grad_y = np.zeros(f)
-        perm = np.random.permutation(e_ - s)
-        for k in perm:
-            i = indices[s + k]
-            r = ratings[s + k]
-            pu_eff = P[u] + ysum
-            pred = mu + bu[u] + bi[i] + np.dot(pu_eff, Q[i])
-            err = r - pred
-            loss += err * err
-            n += 1
-            bu[u] += lr * (err - reg_b * bu[u])
-            bi[i] += lr * (err - reg_b * bi[i])
-            qi = Q[i].copy()
-            Q[i] += lr * (err * pu_eff - reg * Q[i])
-            P[u] += lr * (err * qi - reg * P[u])
-            grad_y += err * norm * qi
-        for j in Nu:  # one aggregated y update per user (standard speed-up)
-            Y[j] += lr * (grad_y / (e_ - s) - reg * Y[j])
-    return loss / max(n, 1)
+class ALS(Recommender):
+    name = "ALS"
 
+    def __init__(self, factors: int = 256, reg: float = 0.05, alpha: float = 20.0, iterations: int = 20):
+        self.factors, self.reg, self.alpha, self.iterations = factors, reg, alpha, iterations
+        self.U: np.ndarray | None = None  # serving drops U (users x f); fold-in recomputes it exactly
 
-class FunkSVD(Recommender):
-    name = "FunkSVD"
+    def fit(self, split: Split) -> ALS:
+        from implicit.cpu.als import AlternatingLeastSquares
 
-    def __init__(self, factors: int = 64, epochs: int = 20, lr: float = 0.007, reg: float = 0.05,
-                 reg_bias: float = 0.02, init_std: float = 0.05):
-        self.f, self.epochs, self.lr, self.reg, self.reg_b, self.std = factors, epochs, lr, reg, reg_bias, init_std
-
-    def _init(self, split: Split):
-        rng = np.random.default_rng(SEED)
-        coo = split.X.tocoo()
-        self.mu = float(coo.data.mean())
-        self.bu = np.zeros(split.n_users)
-        self.bi = np.zeros(split.n_items)
-        self.P = rng.normal(0, self.std, (split.n_users, self.f))
-        self.Q = rng.normal(0, self.std, (split.n_items, self.f))
-        return coo, rng
-
-    def fit(self, split: Split) -> FunkSVD:
+        _skip_blas_check()
         super().fit(split)
-        coo, rng = self._init(split)
-        users, items = coo.row.astype(np.int64), coo.col.astype(np.int64)
-        ratings = coo.data.astype(np.float64)
-        self.history_ = []
-        for _ in range(self.epochs):
-            order = rng.permutation(len(ratings))
-            self.history_.append(_sgd_epoch(users, items, ratings, order, self.mu, self.bu, self.bi,
-                                            self.P, self.Q, self.lr, self.reg, self.reg_b))
+        C = to_binary(split.X)
+        C.data *= self.alpha  # implicit uses c_ui = 1 + data
+        model = AlternatingLeastSquares(factors=self.factors, regularization=self.reg, alpha=1.0,
+                                        iterations=self.iterations, random_state=SEED,
+                                        calculate_training_loss=False)
+        model.fit(C, show_progress=False)
+        self.U, self.V = np.asarray(model.user_factors), np.asarray(model.item_factors)
         return self
 
-    def predict(self, uidx: np.ndarray, iidx: np.ndarray) -> np.ndarray:
-        p = self.mu + self.bu[uidx] + self.bi[iidx] + np.einsum("nf,nf->n", self.P[uidx], self.Q[iidx])
-        return np.clip(p, 1, 5)
-
-    def _user_vec(self, uidx):
-        return self.P[uidx]
-
-    def score(self, uidx: np.ndarray, ctx: dict | None = None) -> np.ndarray:
-        s = self.bu[uidx][:, None] + self.bi[None, :] + self._user_vec(uidx) @ self.Q.T
-        return (self.mu + s).astype(np.float32)
-
-    def fold_in(self, H: sp.csr_matrix, reg: float | None = None) -> tuple[np.ndarray, np.ndarray]:
-        """Ridge solve of (b_u, p_u) for unseen users with item parameters fixed."""
-        reg = self.reg * 10 if reg is None else reg
-        out_b, out_p = np.zeros(H.shape[0]), np.zeros((H.shape[0], self.f))
+    def fold_in(self, H: sp.csr_matrix) -> np.ndarray:
+        """x_u = (V^T V + V_I^T (C_I - I) V_I + reg I)^-1 V_I^T c_I  (one ALS half-step)."""
+        V = self.V.astype(np.float64)
+        G = V.T @ V + self.reg * np.eye(V.shape[1])
+        B = to_binary(H)
+        out = np.zeros((H.shape[0], V.shape[1]))
         for r in range(H.shape[0]):
-            s, e = H.indptr[r], H.indptr[r + 1]
-            if s == e:
+            items = B.indices[B.indptr[r]:B.indptr[r + 1]]
+            if len(items) == 0:
                 continue
-            items, y = H.indices[s:e], H.data[s:e] - self.mu - self.bi[H.indices[s:e]]
-            A = np.hstack([np.ones((len(items), 1)), self.Q[items]])
-            sol = np.linalg.solve(A.T @ A + reg * np.eye(self.f + 1), A.T @ y)
-            out_b[r], out_p[r] = sol[0], sol[1:]
-        return out_b, out_p
+            c = np.full(len(items), 1 + self.alpha)
+            Vi = V[items]
+            out[r] = np.linalg.solve(G + Vi.T @ ((c - 1)[:, None] * Vi), Vi.T @ c)
+        return out
 
-    def score_history(self, H: sp.csr_matrix, ctx: dict | None = None) -> np.ndarray:
-        b, p = self.fold_in(H)
-        return (self.mu + b[:, None] + self.bi[None, :] + p @ self.Q.T).astype(np.float32)
+    def score(self, uidx: np.ndarray) -> np.ndarray:
+        if self.U is None:
+            return self.score_history(self.split.X[uidx])
+        return (self.U[uidx] @ self.V.T).astype(np.float32)
 
-
-class SVDpp(FunkSVD):
-    name = "SVD++"
-
-    def fit(self, split: Split) -> SVDpp:
-        Recommender.fit(self, split)
-        _, rng = self._init(split)
-        self.Y = rng.normal(0, self.std, (split.n_items, self.f))
-        X = split.X.tocsr()
-        indptr, indices = X.indptr.astype(np.int64), X.indices.astype(np.int64)
-        ratings = X.data.astype(np.float64)
-        self.history_ = []
-        for ep in range(self.epochs):
-            order = rng.permutation(split.n_users)
-            self.history_.append(_svdpp_epoch(indptr, indices, ratings, order, self.mu, self.bu, self.bi,
-                                              self.P, self.Q, self.Y, self.lr, self.reg, self.reg_b, SEED + ep))
-        n = np.maximum(np.diff(indptr), 1)
-        self.implicit_ = (to_binary(X) @ self.Y) / np.sqrt(n)[:, None]
-        return self
-
-    def _user_vec(self, uidx):
-        return self.P[uidx] + self.implicit_[uidx]
-
-    def predict(self, uidx: np.ndarray, iidx: np.ndarray) -> np.ndarray:
-        p = self.mu + self.bu[uidx] + self.bi[iidx] + np.einsum("nf,nf->n", self._user_vec(uidx), self.Q[iidx])
-        return np.clip(p, 1, 5)
+    def score_history(self, H: sp.csr_matrix) -> np.ndarray:
+        return (self.fold_in(H) @ self.V.T).astype(np.float32)

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type ConstraintIn, type Restaurant } from "../api";
 import { ContextSentence, Empty, MapPanel, RestaurantItem, Spinner } from "../components";
 import { useApp } from "../state";
@@ -21,17 +21,20 @@ const MEALS: Record<string, string> = { breakfast: "Sáng", brunch: "Brunch", lu
 
 type Mode = "off" | "want" | "must";
 
-export default function Search() {
-  const { meta, place, when } = useApp();
-  const [query, setQuery] = useState("");
-  const [cats, setCats] = useState<string[]>([]);
-  const [radius, setRadius] = useState(3);
-  const [priceMax, setPriceMax] = useState<number | null>(null);
+/** Knowledge-based recommendation: constraint filtering, MAUT ranking, minimal relaxations and critiquing. */
+export default function Knowledge() {
+  const { meta, place, when, user } = useApp();
+  // the form starts from the answers given at signup
+  const [cats, setCats] = useState<string[]>(user?.profile.categories ?? []);
+  const [radius, setRadius] = useState(Math.min(user?.profile.max_km ?? 3, 15));
+  const [priceMax, setPriceMax] = useState<number | null>(user?.profile.price_max ?? null);
   const [openNow, setOpenNow] = useState(false);
   const [minRating, setMinRating] = useState<number | null>(null);
-  const [flags, setFlags] = useState<Record<string, Mode>>({});
-  const [ambience, setAmbience] = useState<string[]>([]);
-  const [meal, setMeal] = useState<string | null>(null);
+  const [flags, setFlags] = useState<Record<string, Mode>>(
+    () => Object.fromEntries((user?.profile.attributes ?? []).map((k) => [k, "want" as Mode])),
+  );
+  const [ambience, setAmbience] = useState<string[]>(user?.profile.ambience ?? []);
+  const [meal, setMeal] = useState<string | null>(user?.profile.meals[0] ?? null);
   const [weights, setWeights] = useState({ distance: 1, rating: 1, popularity: 0.5, price: 0.3 });
   const [res, setRes] = useState<SearchResp | null>(null);
   const [critiqued, setCritiqued] = useState<{ ref: string; label: string } | null>(null);
@@ -56,8 +59,8 @@ export default function Search() {
     setError(null);
     setCritiqued(null);
     try {
-      setRes(await api<SearchResp>("/search", {
-        body: { constraints: override ?? constraints(), query: query || null, weights, lat: place.lat, lon: place.lon, when: when || null },
+      setRes(await api<SearchResp>("/knowledge/search", {
+        body: { constraints: override ?? constraints(), weights, lat: place.lat, lon: place.lon, when: when || null },
       }));
     } catch (e) {
       setError((e as Error).message);
@@ -65,6 +68,10 @@ export default function Search() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    run(); // results for the signup answers right away
+  }, []);
 
   const applyRelaxation = (r: Relaxation) => {
     if (r.remove.includes("categories")) setCats([]);
@@ -85,7 +92,7 @@ export default function Search() {
     setLoading(true);
     setError(null);
     try {
-      const out = await api<SearchResp & { critique: string }>("/critique", {
+      const out = await api<SearchResp & { critique: string }>("/knowledge/critique", {
         body: { reference: ref.business_id, direction, constraints: constraints().filter((c) => c.key !== "price_max" || direction !== "cheaper"), lat: place.lat, lon: place.lon, when: when || null },
       });
       setRes({ total: out.total, items: out.items, relaxations: [] });
@@ -103,14 +110,15 @@ export default function Search() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-16 pt-8">
+      <p className="text-sm font-semibold uppercase tracking-wide text-azure">Gợi ý dựa trên tri thức</p>
       <ContextSentence lead="Tìm quán quanh" />
+      <div className="mt-4 max-w-3xl rounded-xl border border-line bg-white p-4 text-sm">
+        <p className="font-semibold">Lọc theo ràng buộc + xếp hạng bằng hàm tiện ích đa thuộc tính (MAUT), nới lỏng tối thiểu và phản biện (critiquing)</p>
+        <p className="mt-1 text-muted">Không cần lịch sử: bạn nêu yêu cầu, hệ thống dùng tri thức về quán (loại món, giá, giờ mở, tiện ích, vị trí) để lọc.
+          Khi quá ít quán thoả mãn, hệ thống đề xuất bỏ ít ràng buộc nhất; bấm “rẻ hơn / gần hơn…” trên một kết quả để phản biện.</p>
+      </div>
       <div className="mt-6 grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)]">
         <form className="space-y-5 text-sm" onSubmit={(e) => { e.preventDefault(); run(); }}>
-          <div>
-            <label className="mb-1 block font-semibold" htmlFor="q">Bạn thèm gì?</label>
-            <input id="q" className="input" placeholder="ví dụ: cozy ramen, cheesesteak, vegan brunch" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <p className="mt-1 text-xs text-muted">Tìm theo ý nghĩa trên nội dung review (tiếng Anh cho kết quả tốt nhất).</p>
-          </div>
           <div>
             <div className="mb-1 font-semibold">Loại món</div>
             <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
