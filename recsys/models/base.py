@@ -40,6 +40,31 @@ def to_binary(H: sp.csr_matrix) -> sp.csr_matrix:
     return B
 
 
+def mask_seen(scores: np.ndarray, H: sp.csr_matrix, value: float = -np.inf) -> np.ndarray:
+    """Set ``scores[r, i] = value`` for every item ``i`` in history row ``r`` (in place; returns ``scores``)."""
+    rows = np.repeat(np.arange(H.shape[0]), np.diff(H.indptr))
+    scores[rows, H.indices] = value
+    return scores
+
+
+def mmr_select(rel: np.ndarray, vecs: np.ndarray, k: int, lam: float) -> np.ndarray:
+    """Maximal Marginal Relevance: positions of ``k`` candidates maximising lam * rel - (1 - lam) * max sim to
+    the already chosen ones. ``rel`` is sorted descending; ``vecs`` are the L2-normalised candidate vectors."""
+    if len(rel) <= k:
+        return np.arange(len(rel))
+    rel = (rel - rel.min()) / (rel.max() - rel.min() + 1e-9)
+    sim = vecs @ vecs.T
+    chosen = [0]
+    maxsim = sim[0].copy()
+    for _ in range(1, k):
+        val = lam * rel - (1 - lam) * maxsim
+        val[chosen] = -np.inf
+        j = int(np.argmax(val))
+        chosen.append(j)
+        maxsim = np.maximum(maxsim, sim[j])
+    return np.array(chosen)
+
+
 class Recommender:
     name = "base"
 

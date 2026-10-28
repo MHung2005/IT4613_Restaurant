@@ -15,7 +15,7 @@ import scipy.sparse as sp
 
 from recsys.config import SEED
 from recsys.data.dataset import Split
-from recsys.models.base import Recommender
+from recsys.models.base import Recommender, to_binary
 
 
 @numba.njit(cache=True)
@@ -146,9 +146,7 @@ class SVDpp(FunkSVD):
             self.history_.append(_svdpp_epoch(indptr, indices, ratings, order, self.mu, self.bu, self.bi,
                                               self.P, self.Q, self.Y, self.lr, self.reg, self.reg_b, SEED + ep))
         n = np.maximum(np.diff(indptr), 1)
-        B = X.copy()
-        B.data = np.ones_like(B.data)
-        self.implicit_ = (B @ self.Y) / np.sqrt(n)[:, None]
+        self.implicit_ = (to_binary(X) @ self.Y) / np.sqrt(n)[:, None]
         return self
 
     def _user_vec(self, uidx):

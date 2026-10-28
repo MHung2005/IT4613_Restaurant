@@ -35,10 +35,14 @@ def _weights(X: sp.csr_matrix, mode: str) -> sp.csr_matrix:
 
 
 class _FactorModel(Recommender):
+    # fold-in defaults; ALS overrides them with its own hyper-parameters
     reg = 0.01
+    alpha = 1.0
+    weighting = "binary"
+    U: np.ndarray | None = None  # serving drops U (296k x f); fold-in recomputes it exactly
 
     def score(self, uidx: np.ndarray, ctx: dict | None = None) -> np.ndarray:
-        if getattr(self, "U", None) is None:  # serving drops U (296k x f); fold-in recomputes it exactly
+        if self.U is None:
             return self.score_history(self.split.X[uidx], ctx)
         return (self.U[uidx] @ self.V.T).astype(np.float32)
 
@@ -46,7 +50,7 @@ class _FactorModel(Recommender):
         """x_u = (V^T V + V_I^T (C_I - I) V_I + reg I)^-1 V_I^T c_I  (one ALS half-step)."""
         V = self.V.astype(np.float64)
         G = V.T @ V + self.reg * np.eye(V.shape[1])
-        W = _weights(H, getattr(self, "weighting", "binary"))
+        W = _weights(H, self.weighting)
         out = np.zeros((H.shape[0], V.shape[1]))
         for r in range(H.shape[0]):
             s, e = W.indptr[r], W.indptr[r + 1]
@@ -58,7 +62,7 @@ class _FactorModel(Recommender):
         return out
 
     def score_history(self, H: sp.csr_matrix, ctx: dict | None = None) -> np.ndarray:
-        return (self.fold_in(H, getattr(self, "alpha", 1.0)) @ self.V.T).astype(np.float32)
+        return (self.fold_in(H, self.alpha) @ self.V.T).astype(np.float32)
 
 
 class ALS(_FactorModel):
@@ -73,7 +77,6 @@ class ALS(_FactorModel):
         from implicit.cpu.als import AlternatingLeastSquares
 
         _skip_blas_check()
-
         super().fit(split)
         W = _weights(split.X, self.weighting)
         if self.tips_weight > 0 and split.tips is not None:

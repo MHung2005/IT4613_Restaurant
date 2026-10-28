@@ -1,6 +1,7 @@
 # Data and build artifacts (rebuilt from the Yelp raw files, see README)
-data/
-artifacts/
+# (anchored to the repo root: an unanchored "data/" would also hide the recsys/data package)
+/data/
+/artifacts/
 
 # Python
 .venv/
@@ -13,6 +14,7 @@ __pycache__/
 # Node
 node_modules/
 dist/
+*.tsbuildinfo
 
 # OS / editor
 .DS_Store

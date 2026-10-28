@@ -83,12 +83,15 @@ export default function Search() {
 
   const critique = async (ref: Restaurant, direction: string) => {
     setLoading(true);
+    setError(null);
     try {
       const out = await api<SearchResp & { critique: string }>("/critique", {
         body: { reference: ref.business_id, direction, constraints: constraints().filter((c) => c.key !== "price_max" || direction !== "cheaper"), lat: place.lat, lon: place.lon, when: when || null },
       });
       setRes({ total: out.total, items: out.items, relaxations: [] });
       setCritiqued({ ref: ref.name, label: out.critique });
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       setLoading(false);
     }

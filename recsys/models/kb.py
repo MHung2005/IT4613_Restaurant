@@ -197,6 +197,10 @@ class KnowledgeBase:
                                   -x.n_results))
         return found[:6]
 
+    def relaxation_options(self, constraints: list[Constraint], ctx: Context, min_results: int = 5) -> list[dict]:
+        """:meth:`relaxations` as JSON-ready dicts with a Vietnamese description."""
+        return [asdict(r) | {"text": r.describe(constraints)} for r in self.relaxations(constraints, ctx, min_results)]
+
     @staticmethod
     def _loosen(c: Constraint) -> list:
         if c.key == "radius_km":
@@ -240,8 +244,7 @@ class KnowledgeBase:
         res = {"total": int(mask.sum()), "items": [self._explain(i, constraints, S, util, ctx) for i in order],
                "relaxations": []}
         if res["total"] < min_results:
-            res["relaxations"] = [asdict(r) | {"text": r.describe(constraints)}
-                                  for r in self.relaxations(constraints, ctx, min_results)]
+            res["relaxations"] = self.relaxation_options(constraints, ctx, min_results)
         return res
 
     def _explain(self, i: int, constraints: list[Constraint], S: np.ndarray, util: np.ndarray, ctx: Context) -> dict:

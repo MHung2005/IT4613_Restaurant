@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from recsys.config import CITY_CENTER, LOCAL_TZ
@@ -110,8 +110,23 @@ def session_items(db: Session, session_id: str | None) -> list[str]:
     return items[-10:]
 
 
+class ConstraintIn(BaseModel):
+    key: str
+    value: Any = True
+    required: bool = True
+
+
+def to_constraints(items: list[ConstraintIn]) -> list[Constraint]:
+    return [Constraint(c.key, c.value, c.required) for c in items]
+
+
+def require_restaurant(business_id: str) -> None:
+    if not svc().has_restaurant(business_id):
+        raise HTTPException(404, "Không tìm thấy nhà hàng")
+
+
 def user_out(db: Session, u: User) -> dict:
-    n = len(db.scalars(select(Interaction.id).where(Interaction.user_id == u.id)).all())
+    n = db.scalar(select(func.count()).where(Interaction.user_id == u.id))
     yelp_hist = 0
     if u.yelp_user_id:
         i = svc().yelp_uidx(u.yelp_user_id)
@@ -241,9 +256,8 @@ def prefs_row(prefs: dict, req: Request) -> dict:
 @app.get("/api/restaurants/{business_id}")
 def restaurant(business_id: str, lat: float = CITY_CENTER[0], lon: float = CITY_CENTER[1],
                user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    require_restaurant(business_id)
     s = svc()
-    if s.rpos.get_indexer([business_id])[0] < 0:
-        raise HTTPException(404, "Không tìm thấy nhà hàng")
     req = Request(lat, lon)
     d = s.detail(business_id, req)
     d["similar"] = s.similar(business_id, req)
@@ -253,12 +267,6 @@ def restaurant(business_id: str, lat: float = CITY_CENTER[0], lon: float = CITY_
                                                     Interaction.business_id == business_id)).all()
         d["my"] = {i.kind: i.value if i.kind == "rate" else True for i in mine}
     return d
-
-
-class ConstraintIn(BaseModel):
-    key: str
-    value: Any = True
-    required: bool = True
 
 
 class SearchIn(BaseModel):
@@ -274,14 +282,15 @@ class SearchIn(BaseModel):
 @app.post("/api/search")
 def search(body: SearchIn, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     s = svc()
-    cons = [Constraint(c.key, c.value, c.required) for c in body.constraints]
-    entries, _, _ = user_feedback(db, user)
-    H = s.history(entries, user.yelp_user_id if user else None) if user else None
+    H = None
+    if user:
+        entries, _, _ = user_feedback(db, user)
+        H = s.history(entries, user.yelp_user_id)
     try:
-        return s.search(cons, Request(body.lat, body.lon, parse_when(body.when)), H, body.query, body.weights,
-                        min(body.k, 60))
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
+        return s.search(to_constraints(body.constraints), Request(body.lat, body.lon, parse_when(body.when)), H,
+                        body.query, body.weights, min(body.k, 60))
+    except (ValueError, TypeError, KeyError) as e:  # malformed constraint value
+        raise HTTPException(400, f"Ràng buộc không hợp lệ: {e}") from e
 
 
 class CritiqueIn(BaseModel):
@@ -298,8 +307,12 @@ def critique(body: CritiqueIn):
     s = svc()
     if body.direction not in s.kb.CRITIQUES:
         raise HTTPException(400, "critique không hợp lệ")
-    cons = [Constraint(c.key, c.value, c.required) for c in body.constraints]
-    return s.critique(body.reference, body.direction, cons, Request(body.lat, body.lon, parse_when(body.when)))
+    require_restaurant(body.reference)
+    try:
+        return s.critique(body.reference, body.direction, to_constraints(body.constraints),
+                          Request(body.lat, body.lon, parse_when(body.when)))
+    except (ValueError, TypeError, KeyError) as e:
+        raise HTTPException(400, f"Ràng buộc không hợp lệ: {e}") from e
 
 
 class SeedIn(BaseModel):
@@ -325,8 +338,7 @@ class InteractionIn(BaseModel):
 
 @app.post("/api/interactions")
 def add_interaction(body: InteractionIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    if svc().rpos.get_indexer([body.business_id])[0] < 0:
-        raise HTTPException(404, "Không tìm thấy nhà hàng")
+    require_restaurant(body.business_id)
     if body.kind == "rate" and body.value is None:
         raise HTTPException(400, "Cần số sao")
     row = db.scalar(select(Interaction).where(Interaction.user_id == user.id, Interaction.business_id ==
@@ -417,7 +429,7 @@ if FRONTEND.exists():
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
-        f = FRONTEND / path
-        if path and f.is_file():
+        f = (FRONTEND / path).resolve()
+        if path and f.is_relative_to(FRONTEND) and f.is_file():  # no "../" escapes out of the build folder
             return FileResponse(f)
         return FileResponse(FRONTEND / "index.html")

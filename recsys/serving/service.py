@@ -20,7 +20,7 @@ import scipy.sparse as sp
 from recsys.config import ARTIFACTS, CITY_CENTER, LIKE_THRESHOLD, LOCAL_TZ, PROCESSED, RESULTS
 from recsys.data.dataset import Split
 from recsys.data.parsing import is_open_at
-from recsys.models.base import haversine_km
+from recsys.models.base import haversine_km, mmr_select
 from recsys.models.hybrid import LTRHybrid, WeightedHybrid
 from recsys.models.kb import Constraint, Context, KnowledgeBase
 
@@ -46,6 +46,7 @@ class Request:
 
 class RecService:
     def __init__(self, art_dir=ART):
+        self.art_dir = art_dir
         with open(art_dir / "split.pkl", "rb") as fh:
             s = pickle.load(fh)
         self.split = Split(name="serving", fit_end=s["fit_end"], target_start=s["fit_end"],
@@ -88,6 +89,9 @@ class RecService:
         self.emb = emb if emb is not None else self.content.blocks["cats"].toarray()
 
     # ------------------------------------------------------------------ helpers
+    def has_restaurant(self, business_id: str) -> bool:
+        return business_id in self.rpos
+
     def yelp_uidx(self, yelp_user_id: str | None) -> int | None:
         if not yelp_user_id:
             return None
@@ -120,28 +124,29 @@ class RecService:
             "score": None if score is None else float(score), "reasons": reasons or [],
         }
 
-    def _universe_mask(self, exclude: set[str]) -> np.ndarray:
-        mask = self.rest.is_open.to_numpy()[self.item_rest_row].copy()
+    @staticmethod
+    def _drop(mask: np.ndarray, index: pd.Index, exclude: set[str]) -> np.ndarray:
         if exclude:
-            ex = self.upos.get_indexer(list(exclude))
+            ex = index.get_indexer(list(exclude))
             mask[ex[ex >= 0]] = False
         return mask
 
-    def _mmr(self, cand: np.ndarray, rel: np.ndarray, k: int, lam: float = 0.8) -> np.ndarray:
-        if len(cand) <= k:
-            return cand
-        V = self.emb[self.item_rest_row[cand]]
-        rel = (rel - rel.min()) / (rel.max() - rel.min() + 1e-9)
-        sim = V @ V.T
-        chosen = [0]
-        maxsim = sim[0].copy()
-        for _ in range(1, k):
-            val = lam * rel - (1 - lam) * maxsim
-            val[chosen] = -np.inf
-            j = int(np.argmax(val))
-            chosen.append(j)
-            maxsim = np.maximum(maxsim, sim[j])
-        return cand[chosen]
+    def _universe_mask(self, exclude: set[str]) -> np.ndarray:
+        """Open restaurants of the CF universe (columns of the split), minus ``exclude``."""
+        return self._drop(self.rest.is_open.to_numpy()[self.item_rest_row].copy(), self.upos, exclude)
+
+    def _rest_mask(self, exclude: set[str]) -> np.ndarray:
+        """Open restaurants of the whole metro (rows of ``self.rest``), minus ``exclude``."""
+        return self._drop(self.rest.is_open.to_numpy().copy(), self.rpos, exclude)
+
+    def _personal_boost(self, H: sp.csr_matrix, req: Request, personal: tuple[np.ndarray, str] | None = None
+                        ) -> np.ndarray:
+        """Personal scores z-normalised and clipped to [-3, 3], spread over all restaurants (0 outside the CF
+        universe); used to nudge knowledge-based rankings towards the user's taste."""
+        ps, _ = personal or self.personal_scores(H, req)
+        p = np.zeros(len(self.rest))
+        p[self.item_rest_row] = np.clip((ps - ps.mean()) / (ps.std() + 1e-9), -3, 3)
+        return p
 
     # ------------------------------------------------------------------ explanations
     def reasons(self, j: int, H: sp.csr_matrix, req: Request, als_rank: dict | None = None) -> list[str]:
@@ -188,7 +193,7 @@ class RecService:
             mask &= np.array([is_open_at(h, ctx.weekday, ctx.minute) is not False for h in hrs])
         cand = np.where(mask)[0]
         top = cand[np.argsort(-scores[cand])[:100]]
-        pick = self._mmr(top, scores[top], k)
+        pick = top[mmr_select(scores[top], self.emb[self.item_rest_row[top]], k, lam=0.8)]
         als = self.models["ALS"].score_history(H, None)[0] if H.nnz else None
         als_rank = {int(j): r for r, j in enumerate(np.argsort(-als)[:200])} if als is not None else None
         items = [self.card(self.item_rest_row[j], req, scores[j], self.reasons(j, H, req, als_rank)) for j in pick]
@@ -199,16 +204,10 @@ class RecService:
         ctx = req.context()
         cons = [Constraint("radius_km", radius_km), Constraint("open_now", True)]
         S = self.kb.satisfied_matrix(cons, ctx)
-        mask = self.kb.filter_mask(cons, ctx, S=S)
-        if exclude:
-            ex = self.rpos.get_indexer(list(exclude))
-            mask[ex[ex >= 0]] = False
+        mask = self._drop(self.kb.filter_mask(cons, ctx, S=S), self.rpos, exclude)
         util = self.kb.utility(cons, ctx, S=S)
         if H.nnz:
-            ps, _ = personal or self.personal_scores(H, req)
-            p = np.zeros(len(self.rest))
-            p[self.item_rest_row] = (ps - ps.mean()) / (ps.std() + 1e-9)
-            util = util + 0.15 * np.clip(p, -3, 3)
+            util = util + 0.15 * self._personal_boost(H, req, personal)
         idx = np.where(mask)[0]
         order = idx[np.argsort(-util[idx])][:k]
         items = [self.card(i, req, util[i], ["Đang mở cửa", f"Trong bán kính {radius_km:g} km"]) for i in order]
@@ -223,7 +222,8 @@ class RecService:
             anchor = self.split.items[liked[-1]]
         res = self.similar(anchor, req, k=k + len(exclude), exclude=exclude | {anchor})
         name = self.rest.iloc[self.rpos.get_loc(anchor)]["name"]
-        items = [it for it in res["items"] if it["business_id"] not in set(self.split.items[H.indices])][:k]
+        in_history = set(self.split.items[H.indices])
+        items = [it for it in res["items"] if it["business_id"] not in in_history][:k]
         for it in items:
             it["reasons"] = [f"Vì bạn thích {name}"] + it["reasons"][:1]
         return {"key": "because", "title": f"Vì bạn thích {name}", "method": "item-kNN + content", "items": items}
@@ -232,10 +232,7 @@ class RecService:
         n = self.trending.reindex(self.rest.business_id).fillna(0).to_numpy()
         d = haversine_km(req.lat, req.lon, self.rest.latitude.to_numpy(), self.rest.longitude.to_numpy())
         score = np.log1p(n) - d / 3.0
-        mask = self.rest.is_open.to_numpy() & (n > 0)
-        if exclude:
-            ex = self.rpos.get_indexer(list(exclude))
-            mask[ex[ex >= 0]] = False
+        mask = self._rest_mask(exclude) & (n > 0)
         idx = np.where(mask)[0]
         order = idx[np.argsort(-score[idx])][:k]
         items = [self.card(i, req, score[i], [f"{int(n[i])} đánh giá trong 6 tháng gần nhất"]) for i in order]
@@ -290,11 +287,7 @@ class RecService:
 
     def similar(self, business_id: str, req: Request, k: int = 12, exclude: set[str] | None = None) -> dict:
         sim = self.content_similarity(business_id)
-        mask = self.rest.is_open.to_numpy().copy()
-        for b in (exclude or set()) | {business_id}:
-            i = self.rpos.get_indexer([b])[0]
-            if i >= 0:
-                mask[i] = False
+        mask = self._rest_mask((exclude or set()) | {business_id})
         idx = np.where(mask)[0]
         order = idx[np.argsort(-sim[idx])][:k]
         return {"key": "similar", "title": "Nhà hàng tương tự",
@@ -326,7 +319,7 @@ class RecService:
         return {**self.card(r, req), "all_categories": list(row.categories), "hours": row.hours,
                 "attributes": {k: (v.item() if hasattr(v, "item") else v) for k, v in attrs.items()},
                 "postal_code": row.postal_code, "state": row.state, "snippets": snippets,
-                "in_cf_universe": bool(self.upos.get_indexer([business_id])[0] >= 0)}
+                "in_cf_universe": business_id in self.upos}
 
     # ------------------------------------------------------------------ knowledge-based search
     def search(self, constraints: list[Constraint], req: Request, H: sp.csr_matrix | None = None,
@@ -343,10 +336,7 @@ class RecService:
             name_hit = self.rest.name.str.contains(query, case=False, regex=False).to_numpy()
             score = score + 1.2 * sem + 0.8 * txt + 1.0 * name_hit
         if H is not None and H.nnz:
-            ps, _ = self.personal_scores(H, req)
-            p = np.zeros(len(self.rest))
-            p[self.item_rest_row] = np.clip((ps - ps.mean()) / (ps.std() + 1e-9), -3, 3)
-            score = score + 0.1 * p
+            score = score + 0.1 * self._personal_boost(H, req)
         idx = np.where(mask)[0]
         order = idx[np.argsort(-score[idx])][:k]
         items = []
@@ -356,9 +346,7 @@ class RecService:
             items.append(self.card(i, req, score[i], reasons))
         out = {"total": int(mask.sum()), "items": items, "relaxations": []}
         if out["total"] < 5 and constraints:
-            out["relaxations"] = [{"remove": r.remove, "change": r.change, "n_results": r.n_results,
-                                   "text": r.describe(constraints)}
-                                  for r in self.kb.relaxations(constraints, ctx, 5)]
+            out["relaxations"] = self.kb.relaxation_options(constraints, ctx, 5)
         return out
 
     def critique(self, reference: str, direction: str, constraints: list[Constraint], req: Request) -> dict:
@@ -382,17 +370,7 @@ class RecService:
             mask &= ~(self.rest.price.to_numpy(dtype=float) > price_max)
         idx = np.where(mask)[0]
         top = idx[np.argsort(-score[idx])][:150]
-        V = self.emb[top]
-        chosen = [0]
-        maxsim = V @ V[0]
-        rel = (score[top] - score[top].min()) / (np.ptp(score[top]) + 1e-9)
-        while len(chosen) < min(k, len(top)):
-            val = 0.5 * rel - 0.5 * maxsim
-            val[chosen] = -np.inf
-            j = int(np.argmax(val))
-            chosen.append(j)
-            maxsim = np.maximum(maxsim, V @ V[j])
-        return [self.card(top[j], req) for j in chosen]
+        return [self.card(i, req) for i in top[mmr_select(score[top], self.emb[top], k, lam=0.5)]]
 
     def popular_categories(self, n: int = 40) -> list[str]:
         c = pd.Series([x for cs in self.rest.categories[self.rest.is_open] for x in cs]).value_counts()
@@ -404,10 +382,9 @@ class RecService:
         u = self.yelp_uidx(yelp_user_id)
         if u is None:
             raise KeyError(yelp_user_id)
-        X = self.split.X
-        hist = X[u]
-        lat, lon = (hist.indices.size and
-                    (self.split.item_lat[hist.indices].mean(), self.split.item_lon[hist.indices].mean())) or CITY_CENTER
+        hist = self.split.X[u]
+        lat, lon = (self.split.item_lat[hist.indices].mean(), self.split.item_lon[hist.indices].mean()) \
+            if hist.nnz else CITY_CENTER
         req = Request(lat=float(lat), lon=float(lon))
         ctx = {"lat": np.array([lat]), "lon": np.array([lon])}
         tgt = self.split.target[self.split.target.uidx == u]
@@ -445,7 +422,7 @@ class RecService:
         out = {}
         for name in ("test_main", "test_significance", "test_ltr_ablation", "test_mmr_tradeoff", "test_sessions",
                      "test_covid", "tune_val"):
-            for folder in (ART / "results", RESULTS):
+            for folder in (self.art_dir / "results", RESULTS):
                 p = folder / f"{name}.csv"
                 if p.exists():
                     out[name] = json.loads(pd.read_csv(p).to_json(orient="records"))

@@ -16,7 +16,7 @@ import scipy.sparse as sp
 
 from recsys.config import COLD_USER_MAX, LIKE_THRESHOLD, SEED
 from recsys.data.dataset import Split, load_restaurants
-from recsys.models.base import Recommender, haversine_km, history_centroid, to_binary
+from recsys.models.base import Recommender, haversine_km, history_centroid, mask_seen, to_binary
 
 
 def zscore_rows(S: np.ndarray) -> np.ndarray:
@@ -125,19 +125,15 @@ class LTRHybrid(Recommender):
         for name, m in self.sources.items():
             raw[name] = np.asarray(m.score(uidx, ctx) if uidx is not None else m.score_history(H, ctx),
                                    dtype=np.float32)
-        hist_rows = np.repeat(np.arange(b), np.diff(H.indptr))
         cand = np.zeros((b, self.split.n_items), dtype=bool)
         ranks = {}
         for name, S in raw.items():
-            S = S.copy()
-            S[hist_rows, H.indices] = -np.inf
-            order = np.argsort(-S, axis=1)
+            order = np.argsort(-mask_seen(S.copy(), H), axis=1)
             rk = np.empty_like(order)
             rk[np.arange(b)[:, None], order] = np.arange(self.split.n_items)[None, :]
             ranks[name] = rk
             cand[np.arange(b)[:, None], order[:, : self.n_cand]] = True
-        cand[hist_rows, H.indices] = False
-        rows, items = np.nonzero(cand)
+        rows, items = np.nonzero(mask_seen(cand, H, False))
         f = {}
         for name, S in raw.items():
             Z = zscore_rows(np.where(np.isfinite(S), S, 0))
@@ -149,9 +145,9 @@ class LTRHybrid(Recommender):
         n_hist = np.diff(H.indptr).astype(np.float32)
         mean_stars = np.asarray(H.sum(axis=1)).ravel() / np.maximum(n_hist, 1)
         B = to_binary(H)
-        price = np.nan_to_num(self.item_feats.item_price.to_numpy(), nan=0.0)
-        has_price = (~np.isnan(self.item_feats.item_price.to_numpy())).astype(np.float32)
-        u_price = (B @ price) / np.maximum(B @ has_price, 1)
+        item_price = self.item_feats.item_price.to_numpy()
+        has_price = (~np.isnan(item_price)).astype(np.float32)
+        u_price = (B @ np.nan_to_num(item_price, nan=0.0)) / np.maximum(B @ has_price, 1)
         if ctx and "lat" in ctx:
             lat, lon = np.asarray(ctx["lat"]), np.asarray(ctx["lon"])
         else:
@@ -159,7 +155,7 @@ class LTRHybrid(Recommender):
         f["user_lognhist"] = np.log1p(n_hist)[rows]
         f["user_mean_stars"] = mean_stars[rows]
         f["dist_km"] = haversine_km(lat[rows], lon[rows], self.split.item_lat[items], self.split.item_lon[items])
-        f["price_gap"] = np.abs(self.item_feats.item_price.to_numpy()[items] - u_price[rows])
+        f["price_gap"] = np.abs(item_price[items] - u_price[rows])
         return rows, items, pd.DataFrame(f)
 
     def train_ranker(self, users: np.ndarray, gt: sp.csr_matrix, ctx_lat: np.ndarray, ctx_lon: np.ndarray,

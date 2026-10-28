@@ -21,19 +21,21 @@ from itertools import product
 
 import numpy as np
 import pandas as pd
+import scipy.sparse as sp
 from scipy.stats import wilcoxon
 
 from recsys.config import COLD_USER_MAX, RESULTS, SEED
 from recsys.data.dataset import load_reviews, make_split
 from recsys.eval.metrics import hits_matrix, intra_list_diversity, ranking_metrics, rmse_mae, topk_from_scores
 from recsys.eval.protocol import Evaluator
+from recsys.models.base import mask_seen, mmr_select
 from recsys.models.baselines import BayesianRating, GeoPopular, Popularity
 from recsys.models.content import ContentBased, ContentIndex
 from recsys.models.hybrid import LTRHybrid, WeightedHybrid, tune_weights, zscore_rows
 from recsys.models.implicit_mf import ALS, BPR
 from recsys.models.knn import EASE, ItemKNN, UserKNN
 from recsys.models.mf import FunkSVD, SVDpp
-from recsys.models.session import SKNN, Markov, SessionPop, build_sessions, evaluate_sessions
+from recsys.models.session import SKNN, Markov, SessionModel, SessionPop, build_sessions, evaluate_sessions
 
 RESULTS.mkdir(parents=True, exist_ok=True)
 _CONTENT: dict = {}
@@ -56,31 +58,17 @@ def make_evaluator(split, max_users=None) -> Evaluator:
     return Evaluator(split, item_vecs=cats, max_users=max_users)
 
 
+FAMILIES = {"Pop": Popularity, "BayesRating": BayesianRating, "GeoPop": GeoPopular, "ItemKNN": ItemKNN,
+            "UserKNN": UserKNN, "EASE": EASE, "ALS": ALS, "BPR": BPR, "FunkSVD": FunkSVD, "SVD++": SVDpp}
+
+
 def build(family: str, params: dict, split=None):
-    if family == "Pop":
-        return Popularity()
-    if family == "BayesRating":
-        return BayesianRating(**params)
-    if family == "GeoPop":
-        return GeoPopular(**params)
-    if family == "ItemKNN":
-        return ItemKNN(**params)
-    if family == "UserKNN":
-        return UserKNN(**params)
-    if family == "EASE":
-        return EASE(**params)
-    if family == "ALS":
-        return ALS(**params)
-    if family == "BPR":
-        return BPR(**params)
-    if family == "FunkSVD":
-        return FunkSVD(**params)
-    if family == "SVD++":
-        return SVDpp(**params)
     if family == "Content":
         return ContentBased(content_index(split.fit_end), weights=params.get("weights"),
                             name=params.get("name", "Content"))
-    raise ValueError(family)
+    if family not in FAMILIES:
+        raise ValueError(family)
+    return FAMILIES[family](**params)
 
 
 def rating_eval(model, split) -> tuple[float, float]:
@@ -175,18 +163,12 @@ def fit_tuned(split, best: dict, families: list[str]) -> dict:
 def score_cache(models: dict, ev: Evaluator, users_pos: np.ndarray) -> dict[str, np.ndarray]:
     u = ev.users[users_pos]
     ctx = {"lat": ev.lat[users_pos], "lon": ev.lon[users_pos]}
-    cache = {}
     hist = ev.split.X[u]
-    rows = np.repeat(np.arange(len(u)), np.diff(hist.indptr))
-    for n, m in models.items():
-        Z = zscore_rows(m.score(u, ctx))
-        Z[rows, hist.indices] = -1e6
-        cache[n] = Z
-    return cache
+    return {n: mask_seen(zscore_rows(m.score(u, ctx)), hist, -1e6) for n, m in models.items()}
 
 
 def ndcg_fn(ev: Evaluator, users_pos: np.ndarray):
-    rel = [ev.gt.indices[ev.gt.indptr[i]:ev.gt.indptr[i + 1]] for i in users_pos]
+    rel = [ev.relevant[i] for i in users_pos]
     n_rel = ev.n_relevant[users_pos]
 
     def f(scores):
@@ -196,24 +178,11 @@ def ndcg_fn(ev: Evaluator, users_pos: np.ndarray):
 
 
 def mmr_rerank(scores: np.ndarray, vecs: np.ndarray, lam: float, k: int = 10, pool: int = 100) -> np.ndarray:
-    """Maximal Marginal Relevance on the top-``pool`` items: lam * rel - (1 - lam) * max sim to chosen."""
+    """Maximal Marginal Relevance (:func:`mmr_select`) on the top-``pool`` items of every row."""
     top = topk_from_scores(scores, pool)
     out = np.empty((scores.shape[0], k), dtype=np.int64)
-    for r in range(scores.shape[0]):
-        cand = top[r]
-        rel = scores[r, cand]
-        rel = (rel - rel.min()) / (rel.max() - rel.min() + 1e-9)
-        V = vecs[cand]
-        sim = V @ V.T
-        chosen = [0]
-        maxsim = sim[0].copy()
-        for _ in range(1, k):
-            val = lam * rel - (1 - lam) * maxsim
-            val[chosen] = -np.inf
-            j = int(np.argmax(val))
-            chosen.append(j)
-            maxsim = np.maximum(maxsim, sim[j])
-        out[r] = cand[chosen]
+    for r, cand in enumerate(top):
+        out[r] = cand[mmr_select(scores[r, cand], vecs[cand], k, lam)]
     return out
 
 
@@ -310,20 +279,19 @@ def stage_hybrid() -> None:
 
     # MMR diversity trade-off on the best hybrid
     best_h = max((weighted, switching, ltr_t), key=lambda m: res.set_index("model").loc[m.name, "ndcg@10"])
-    vecs = content_index(test.fit_end).blocks["emb"][content_index(test.fit_end).pos.get_indexer(test.items)]
+    cidx = content_index(test.fit_end)
+    vecs = cidx.blocks["emb"][cidx.pos.get_indexer(test.items)]
     cats = ev.item_vecs
-    rel = [ev.gt.indices[ev.gt.indptr[i]:ev.gt.indptr[i + 1]] for i in range(len(ev.users))]
     trade = []
     for lam in (1.0, 0.9, 0.75, 0.5, 0.25):
         tops = []
         for s in range(0, len(ev.users), 1024):
             u = ev.users[s:s + 1024]
             sc = np.array(best_h.score(u, {"lat": ev.lat[s:s + 1024], "lon": ev.lon[s:s + 1024]}), dtype=np.float32)
-            hist = test.X[u]
-            sc[np.repeat(np.arange(len(u)), np.diff(hist.indptr)), hist.indices] = -np.inf
+            mask_seen(sc, test.X[u])
             tops.append(topk_from_scores(sc, 10) if lam == 1.0 else mmr_rerank(sc, vecs, lam))
         top = np.vstack(tops)
-        m = ranking_metrics(hits_matrix(top, rel), ev.n_relevant, 10)
+        m = ranking_metrics(hits_matrix(top, ev.relevant), ev.n_relevant, 10)
         trade.append({"model": best_h.name, "lambda": lam, "ndcg@10": m["ndcg@10"].mean(),
                       "recall@10": m["recall@10"].mean(), "ild_cats@10": intra_list_diversity(top, cats).mean(),
                       "coverage@10": len(np.unique(top)) / test.n_items})
@@ -331,31 +299,33 @@ def stage_hybrid() -> None:
     pd.DataFrame(trade).to_csv(RESULTS / "test_mmr_tradeoff.csv", index=False)
 
 
+class ItemKNNPrefix(SessionModel):
+    """Session baseline: a (non-session) item-kNN scoring the session prefix as a user history."""
+
+    name = "ItemKNN (prefix)"
+
+    def __init__(self, knn: ItemKNN):
+        self.knn = knn
+
+    def score_sessions(self, prefixes):
+        rows = np.repeat(np.arange(len(prefixes)), [len(p) for p in prefixes])
+        H = sp.csr_matrix((np.ones(len(rows), np.float32), (rows, np.concatenate(prefixes))),
+                          shape=(len(prefixes), self.n_items))
+        return self.knn.score_history(H)
+
+
 def stage_session() -> None:
     test = make_split("main", "test")
     rv = load_reviews()
     idx = pd.Index(test.items)
+    itemknn = ItemKNN(**json.loads((RESULTS / "best_params.json").read_text())["ItemKNN"]).fit(test)
     rows = []
     for gap in (0.25, 1.0, 7.0):
         def sess(df, gap=gap):
             return build_sessions(df.assign(iidx=idx.get_indexer(df.business_id)), gap_days=gap)
         tr = sess(rv[rv.date < test.fit_end])
         te = sess(rv[(rv.date >= test.target_start) & (rv.date < test.target_end)])
-        itemknn = ItemKNN(**json.loads((RESULTS / "best_params.json").read_text())["ItemKNN"]).fit(test)
-
-        class ItemKNNPrefix(SessionPop):
-            name = "ItemKNN (prefix)"
-
-            def score_sessions(self, prefixes):
-                import scipy.sparse as sp
-                rows_ = np.repeat(np.arange(len(prefixes)), [len(p) for p in prefixes])
-                H = sp.csr_matrix((np.ones(len(rows_), np.float32), (rows_, np.concatenate(prefixes))),
-                                  shape=(len(prefixes), test.n_items))
-                return self.knn.score_history(H)
-
-        prefix_model = ItemKNNPrefix()
-        prefix_model.knn = itemknn
-        for m in (SessionPop(), Markov(), SKNN(), SKNN(decay=True), prefix_model):
+        for m in (SessionPop(), Markov(), SKNN(), SKNN(decay=True), ItemKNNPrefix(itemknn)):
             m.fit(tr, test.n_items)
             r = evaluate_sessions(m, te)
             r.update(gap_days=gap, train_sessions=len(tr), test_sessions=len(te))

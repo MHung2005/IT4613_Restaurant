@@ -90,7 +90,7 @@ export default function Restaurant() {
                   ))}
                 </div>
               </div>
-              <FeedbackButtons r={d} />
+              <FeedbackButtons key={d.business_id} r={d} initial={d.my} />
             </div>
           )}
 

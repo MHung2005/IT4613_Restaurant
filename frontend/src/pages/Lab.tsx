@@ -54,8 +54,13 @@ export default function Lab() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ personas: Persona[]; cutoff: string }>("/lab/personas").then((r) => { setPersonas(r.personas); setCutoff(r.cutoff); });
-    api<{ results: Record<string, ResultRow[]> }>("/lab/results").then((r) => setResults(r.results));
+    const fail = (e: Error) => setErr(e.message);
+    api<{ personas: Persona[]; cutoff: string }>("/lab/personas")
+      .then((r) => { setPersonas(r.personas); setCutoff(r.cutoff); })
+      .catch((e) => { setPersonas([]); fail(e); });
+    api<{ results: Record<string, ResultRow[]> }>("/lab/results")
+      .then((r) => setResults(r.results))
+      .catch((e) => { setResults({}); fail(e); });
   }, []);
 
   const open = (id: string) => {
@@ -66,9 +71,13 @@ export default function Lab() {
   };
 
   const loginAs = async (id: string) => {
-    const r = await api<{ token: string; user: User }>("/auth/demo", { body: { yelp_user_id: id } });
-    login(r.token, r.user);
-    nav("/");
+    try {
+      const r = await api<{ token: string; user: User }>("/auth/demo", { body: { yelp_user_id: id } });
+      login(r.token, r.user);
+      nav("/");
+    } catch (e) {
+      setErr((e as Error).message);
+    }
   };
 
   const groups = personas ? [...new Set(personas.map((p) => p.group))] : [];
@@ -111,7 +120,7 @@ export default function Lab() {
       </section>
 
       {err && <div className="mt-6"><Empty>{err}</Empty></div>}
-      {sel && !cmp && !err && <Spinner label="Đang chạy 8 thuật toán…" />}
+      {sel && !cmp && !err && <Spinner label="Đang chạy các thuật toán…" />}
       {cmp && (
         <section className="mt-10">
           <div className="flex flex-wrap items-baseline justify-between gap-3 border-b-2 border-ink pb-1.5">

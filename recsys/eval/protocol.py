@@ -16,7 +16,7 @@ import scipy.sparse as sp
 from recsys.config import COLD_USER_MAX, LIKE_THRESHOLD, SEED
 from recsys.data.dataset import Split
 from recsys.eval import metrics as M
-from recsys.models.base import Recommender, history_centroid
+from recsys.models.base import Recommender, history_centroid, mask_seen
 
 
 def user_group(n_hist: np.ndarray) -> np.ndarray:
@@ -42,6 +42,7 @@ class Evaluator:
         self.gt = sp.csr_matrix((np.ones(len(t), np.float32), (pos, t.iidx.to_numpy())),
                                 shape=(len(users), split.n_items))
         self.n_relevant = np.diff(self.gt.indptr)
+        self.relevant = [self.gt.indices[self.gt.indptr[i]:self.gt.indptr[i + 1]] for i in range(len(users))]
         self.n_hist = split.user_counts()[users]
         self.group = user_group(self.n_hist)
         lat, lon = history_centroid(split.X[users], split.item_lat, split.item_lon)
@@ -58,10 +59,7 @@ class Evaluator:
         for s in range(0, len(self.users), self.batch_size):
             u = self.users[s:s + self.batch_size]
             ctx = {"lat": self.lat[s:s + self.batch_size], "lon": self.lon[s:s + self.batch_size]}
-            scores = np.array(model.score(u, ctx), dtype=np.float32, copy=True)
-            hist = self.split.X[u]
-            rows = np.repeat(np.arange(len(u)), np.diff(hist.indptr))
-            scores[rows, hist.indices] = -np.inf
+            scores = mask_seen(np.array(model.score(u, ctx), dtype=np.float32, copy=True), self.split.X[u])
             out[s:s + len(u)] = M.topk_from_scores(scores, kmax)
         return out
 
@@ -74,8 +72,7 @@ class Evaluator:
         return self.metrics_from_topk(topk, name or model.name, elapsed)
 
     def metrics_from_topk(self, topk: np.ndarray, name: str, elapsed: float = 0.0) -> tuple[dict, pd.DataFrame]:
-        rel = [self.gt.indices[self.gt.indptr[i]:self.gt.indptr[i + 1]] for i in range(len(self.users))]
-        hits = M.hits_matrix(topk, rel)
+        hits = M.hits_matrix(topk, self.relevant)
         per_user = {"uidx": self.users, "group": self.group}
         for k in self.ks:
             per_user.update(M.ranking_metrics(hits, self.n_relevant, k))

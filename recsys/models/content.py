@@ -94,9 +94,7 @@ class ContentIndex:
             blocks["emb"] = self._embeddings(texts)
             if verbose:
                 print(f"  content embeddings ready [{time.time() - t0:.0f}s]", flush=True)
-        self.blocks = {k: (normalize(v) if sp.issparse(v) else normalize(v)).astype(np.float32)
-                       for k, v in blocks.items()}
-        self.blocks = {k: (sp.csr_matrix(v) if sp.issparse(v) else v) for k, v in self.blocks.items()}
+        self.blocks = {k: normalize(v).astype(np.float32) for k, v in blocks.items()}  # sparse blocks stay CSR
 
     def _embeddings(self, texts: pd.DataFrame) -> np.ndarray:
         key = hashlib.md5(f"{EMB_MODEL}|{self.cutoff}|{EMB_REVIEWS_PER_ITEM}|{EMB_CHARS}".encode()).hexdigest()[:10]
@@ -133,8 +131,8 @@ DEFAULT_WEIGHTS = {"cats": 1.0, "attrs": 0.3, "text": 1.0, "emb": 1.0}
 class ContentBased(Recommender):
     def __init__(self, index: ContentIndex | None = None, weights: dict[str, float] | None = None,
                  use_embeddings: bool = True, name: str = "Content"):
-        self.index, self.weights, self.use_embeddings, self.name = index, dict(weights or DEFAULT_WEIGHTS), \
-            use_embeddings, name
+        self.index, self.weights = index, dict(weights or DEFAULT_WEIGHTS)
+        self.use_embeddings, self.name = use_embeddings, name
 
     def fit(self, split: Split) -> ContentBased:
         super().fit(split)

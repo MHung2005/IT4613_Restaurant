@@ -23,17 +23,24 @@ export default function Start() {
   const [attrs, setAttrs] = useState<string[]>(user?.prefs.attributes ?? []);
   const [seeds, setSeeds] = useState<Restaurant[] | null>(null);
   const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) nav("/login?next=/start");
   }, [user, nav]);
 
   const toStep2 = async () => {
-    await api("/me/prefs", { method: "PUT", body: { categories: cats, price_max: priceMax, attributes: attrs } });
-    setStep(2);
-    setSeeds(null);
-    const r = await api<{ items: Restaurant[] }>("/onboarding/seeds", { body: { categories: cats, price_max: priceMax, lat: place.lat, lon: place.lon } });
-    setSeeds(r.items);
+    setError(null);
+    try {
+      await api("/me/prefs", { method: "PUT", body: { categories: cats, price_max: priceMax, attributes: attrs } });
+      setStep(2);
+      setSeeds(null);
+      const r = await api<{ items: Restaurant[] }>("/onboarding/seeds", { body: { categories: cats, price_max: priceMax, lat: place.lat, lon: place.lon } });
+      setSeeds(r.items);
+    } catch (e) {
+      setError((e as Error).message);
+      setSeeds([]);
+    }
   };
 
   const rate = async (id: string, v: number) => {
@@ -50,6 +57,7 @@ export default function Start() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-10">
       <p className="text-sm font-semibold text-muted">Bước {step} / 2</p>
+      {error && <p className="mt-2 text-sm font-medium text-warn">{error}</p>}
       {step === 1 ? (
         <>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Bạn thường thích ăn gì?</h1>
@@ -83,7 +91,7 @@ export default function Start() {
             Các quán dưới đây được chọn sao cho khác nhau về phong cách. Chấm càng nhiều, gợi ý càng sát. Đã chấm: {n}.
           </p>
           {!seeds && <Spinner />}
-          {seeds && seeds.length === 0 && <Empty>Không có quán nào khớp lựa chọn. Quay lại và bỏ bớt loại món.</Empty>}
+          {seeds && seeds.length === 0 && !error && <Empty>Không có quán nào khớp lựa chọn. Quay lại và bỏ bớt loại món.</Empty>}
           <ul className="mt-4">
             {seeds?.map((r) => (
               <li key={r.business_id} className="flex flex-wrap items-center gap-3 border-b border-line py-3">

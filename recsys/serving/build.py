@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import pickle
 import shutil
-import time
 
 import numpy as np
 import pandas as pd
@@ -21,16 +20,12 @@ import scipy.sparse as sp
 
 from recsys.config import ARTIFACTS, COLD_USER_MAX, LIKE_THRESHOLD, PROCESSED, RESULTS, SEED, SERVING_CUTOFF
 from recsys.data.dataset import load_reviews, make_split
-from recsys.experiments.run import HYBRID_SOURCES, build
+from recsys.experiments.run import HYBRID_SOURCES, build, log
 from recsys.models.content import ContentIndex
 from recsys.models.knn import prune_topk_dense
 from recsys.models.session import SKNN, build_sessions
 
 OUT = ARTIFACTS / "serving"
-
-
-def log(msg: str) -> None:
-    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
 def pick_personas(split, n_per_group: int = 6) -> pd.DataFrame:

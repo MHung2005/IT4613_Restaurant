@@ -95,16 +95,24 @@ export function OpenBadge({ open }: { open: boolean | null }) {
 }
 
 /** Like / save / hide buttons; they change the next recommendations immediately (ALS fold-in). */
-export function FeedbackButtons({ r, onChange }: { r: Restaurant; onChange?: () => void }) {
+export function FeedbackButtons({ r, initial = {}, onChange }: {
+  r: Restaurant; initial?: Record<string, unknown>; onChange?: () => void;
+}) {
   const { user } = useApp();
-  const [state, setState] = useState<Record<string, boolean>>({});
+  const [state, setState] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(["like", "save", "dismiss"].map((k) => [k, !!initial[k]])),
+  );
   if (!user) return null;
   const toggle = async (kind: "like" | "save" | "dismiss") => {
     const on = !state[kind];
     setState((s) => ({ ...s, [kind]: on }));
-    if (on) await api("/interactions", { body: { business_id: r.business_id, kind } });
-    else await api(`/interactions/${r.business_id}/${kind}`, { method: "DELETE" });
-    onChange?.();
+    try {
+      if (on) await api("/interactions", { body: { business_id: r.business_id, kind } });
+      else await api(`/interactions/${r.business_id}/${kind}`, { method: "DELETE" });
+      onChange?.();
+    } catch {
+      setState((s) => ({ ...s, [kind]: !on })); // request failed: undo the optimistic toggle
+    }
   };
   const cls = (on: boolean) => `chip ${on ? "border-azure bg-azure text-white" : "border-line bg-white text-muted hover:border-azure hover:text-azure"}`;
   return (
