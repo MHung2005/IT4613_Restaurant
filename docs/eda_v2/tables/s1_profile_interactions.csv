@@ -1,0 +1,6 @@
+column,dtype,null_pct,n_unique
+review_id,str,0.0,1320592
+user_id,str,0.0,370225
+business_id,str,0.0,16944
+stars,int8,0.0,5
+date,datetime64[us],0.0,1316427

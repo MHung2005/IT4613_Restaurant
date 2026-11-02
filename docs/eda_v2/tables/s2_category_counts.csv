@@ -1,0 +1,512 @@
+category,n_restaurants
+Pizza,2989
+Sandwiches,2926
+Nightlife,2405
+American (Traditional),2373
+Bars,2296
+Italian,2057
+American (New),1931
+Breakfast & Brunch,1805
+Coffee & Tea,1462
+Burgers,1411
+Fast Food,1321
+Chinese,1270
+Event Planning & Services,1079
+Seafood,1043
+Mexican,981
+Delis,973
+Salad,931
+Cafes,807
+Chicken Wings,771
+Caterers,748
+Bakeries,715
+Japanese,691
+Specialty Food,665
+Asian Fusion,559
+Sushi Bars,546
+Diners,533
+Desserts,500
+Pubs,474
+Cheesesteaks,469
+Vegetarian,456
+Mediterranean,442
+Sports Bars,433
+Steakhouses,412
+Barbeque,389
+Indian,367
+Soup,342
+Thai,336
+Convenience Stores,334
+Cocktail Bars,328
+Grocery,324
+Ice Cream & Frozen Yogurt,314
+Juice Bars & Smoothies,308
+Beer,306
+Wine & Spirits,306
+Venues & Event Spaces,299
+Vegan,288
+Bagels,277
+Food Delivery Services,276
+Vietnamese,250
+Arts & Entertainment,246
+Gluten-Free,230
+Caribbean,230
+Hot Dogs,228
+Comfort Food,221
+Chicken Shop,218
+Wine Bars,205
+Middle Eastern,201
+Tex-Mex,200
+Latin American,199
+Korean,198
+Gastropubs,195
+Halal,192
+Food Trucks,189
+Donuts,184
+Soul Food,184
+French,182
+Lounges,182
+Ethnic Food,180
+Beer Bar,177
+Greek,172
+Shopping,169
+Tacos,162
+Buffets,158
+Southern,143
+Noodles,140
+Wraps,136
+Automotive,136
+Gas Stations,130
+Food Stands,126
+Breweries,120
+Tapas/Small Plates,117
+Local Flavor,115
+Music Venues,110
+Hotels & Travel,106
+Pakistani,106
+Cajun/Creole,100
+Spanish,95
+Active Life,89
+Bubble Tea,89
+Irish,85
+Dive Bars,84
+Hotels,83
+Seafood Markets,81
+Ramen,75
+Meat Shops,70
+Pretzels,68
+Pasta Shops,67
+Dim Sum,64
+Street Vendors,63
+Szechuan,61
+Hookah Bars,54
+Creperies,52
+Falafel,52
+Irish Pub,51
+Farmers Market,49
+Modern European,47
+Dance Clubs,47
+African,46
+Tapas Bars,46
+Food Court,46
+Fruits & Veggies,46
+Kosher,46
+Cantonese,45
+Acai Bowls,44
+Poke,44
+Brewpubs,43
+Health Markets,43
+Beer Gardens,42
+Party & Event Planning,42
+Waffles,41
+Karaoke,40
+Cupcakes,40
+Kebab,39
+Hawaiian,38
+Coffee Roasteries,37
+Turkish,36
+Cheese Shops,36
+Imported Food,33
+Tea Rooms,32
+Taiwanese,32
+Gelato,31
+Fish & Chips,31
+International Grocery,30
+Hot Pot,30
+Golf,30
+Local Services,29
+Puerto Rican,28
+Pan Asian,28
+Internet Cafes,28
+German,28
+Custom Cakes,28
+Butcher,28
+Moroccan,27
+Arcades,26
+New Mexican Cuisine,25
+Cuban,24
+Filipino,24
+Live/Raw Food,23
+Polish,23
+Shaved Ice,22
+Education,22
+Peruvian,22
+Brazilian,21
+Wedding Planning,21
+Afghan,21
+Bed & Breakfast,21
+Russian,20
+Flowers & Gifts,20
+Home & Garden,20
+Shopping Centers,20
+Jazz & Blues,19
+Ethiopian,19
+Do-It-Yourself Food,19
+Arts & Crafts,18
+Portuguese,18
+Salvadoran,18
+Patisserie/Cake Shop,18
+Indonesian,17
+Laotian,17
+Organic Stores,17
+Dominican,17
+Beauty & Spas,17
+British,17
+Malaysian,16
+Pop-Up Restaurants,16
+Cambodian,16
+Fashion,16
+Candy Stores,15
+Books,15
+Mags,15
+Music & Video,15
+Health & Medical,15
+Gay Bars,15
+Public Services & Government,15
+Colombian,14
+Belgian,14
+Brasseries,14
+Kids Activities,14
+Chocolatiers & Shops,14
+Home Services,13
+Whiskey Bars,13
+Adult Entertainment,13
+Persian/Iranian,13
+Wineries,13
+Country Clubs,13
+Lebanese,13
+Art Galleries,12
+Shanghainese,12
+Cooking Classes,12
+Drugstores,12
+Bowling,12
+Personal Chefs,11
+Indoor Playcentre,11
+Argentine,11
+Fitness & Instruction,10
+Empanadas,10
+Professional Services,10
+Pool Halls,9
+Florists,9
+Gift Shops,9
+Specialty Schools,9
+Delicatessen,9
+Festivals,9
+Community Service/Non-Profit,9
+Iberian,9
+Casinos,9
+Teppanyaki,9
+Trinidadian,9
+Social Clubs,9
+Dinner Theater,9
+Performing Arts,9
+Bistros,9
+Comedy Clubs,9
+Cooking Schools,8
+Nurseries & Gardening,8
+Cafeteria,8
+Piano Bars,8
+Bangladeshi,8
+Museums,8
+Sicilian,8
+Smokehouse,8
+Bookstores,8
+Beverage Store,7
+Eatertainment,7
+Fondue,7
+Cinema,7
+Uzbek,7
+Kitchen & Bath,7
+Burmese,7
+Venezuelan,7
+Arabic,7
+Herbs & Spices,7
+Tiki Bars,7
+Basque,7
+Haitian,7
+Pets,7
+Departments of Motor Vehicles,7
+Resorts,6
+Themed Cafes,6
+Religious Organizations,6
+Honduran,6
+Tours,6
+Financial Services,6
+Landmarks & Historical Buildings,6
+Japanese Curry,6
+Izakaya,6
+Department Stores,6
+Egyptian,6
+Singaporean,5
+Sporting Goods,5
+Himalayan/Nepalese,5
+Hungarian,5
+Swimming Pools,5
+Massage,5
+Public Markets,5
+Cosmetics & Beauty Supply,5
+Newspapers & Magazines,5
+Macarons,5
+Antiques,5
+Yoga,4
+Massage Therapy,4
+Furniture Stores,4
+Parks,4
+Gyms,4
+Hair Salons,4
+Outlet Stores,4
+Georgian,4
+Ethnic Grocery,4
+Poutineries,4
+Tobacco Shops,4
+Sports Clubs,4
+Australian,4
+Vitamins & Supplements,4
+Beaches,4
+Banks & Credit Unions,4
+Ukrainian,3
+International,3
+Pharmacy,3
+Skating Rinks,3
+Wholesalers,3
+Restaurant Supplies,3
+Colleges & Universities,3
+Mongolian,3
+IT Services & Computer Repair,3
+Day Spas,3
+Senegalese,3
+Tires,3
+Armenian,3
+Playgrounds,3
+Pancakes,3
+Music & DVDs,3
+Transportation,3
+Wigs,3
+Real Estate,3
+Bartenders,3
+Pet Adoption,3
+Appliances,3
+Doctors,3
+Naturopathic/Holistic,3
+Nail Salons,3
+Wholesale Stores,3
+Personal Shopping,3
+Amusement Parks,3
+CSA,2
+Tabletop Games,2
+Strip Clubs,2
+Adult Education,2
+Home Decor,2
+Unofficial Yelp Events,2
+Recreation Centers,2
+Elementary Schools,2
+Supper Clubs,2
+Wine Tasting Room,2
+Educational Services,2
+Distilleries,2
+Auto Repair,2
+Kombucha,2
+Jewelry,2
+Yelp Events,2
+Buddhist Temples,2
+Visitor Centers,2
+Travel Services,2
+Fireplace Services,2
+Public Transportation,2
+Mass Media,2
+Print Media,2
+Barbers,2
+Apartments,2
+Dry Cleaning & Laundry,2
+Tuscan,2
+Austrian,2
+Hostels,2
+Mini Golf,2
+Cannabis Clinics,2
+Food Banks,2
+Speakeasies,2
+Preschools,2
+Boating,2
+Hunting & Fishing Supplies,2
+Appliances & Repair,2
+Sardinian,2
+Guest Houses,2
+Tasting Classes,2
+Syrian,2
+Hair Removal,2
+Vinyl Records,2
+Hong Kong Style Cafe,2
+Farms,2
+Art Classes,2
+Men's Clothing,2
+Heating & Air Conditioning/HVAC,2
+Nutritionists,2
+Israeli,2
+Golf Lessons,2
+Hobby Shops,2
+Pet Services,2
+Hiking,2
+Rest Stops,1
+Building Supplies,1
+Floral Designers,1
+Tree Services,1
+Truck Rental,1
+Commercial Truck Dealers,1
+Video Game Stores,1
+LAN Centers,1
+Outdoor Furniture Stores,1
+Bikes,1
+Bike Rentals,1
+Bike Repair/Maintenance,1
+Lahmacun,1
+Churches,1
+Czech,1
+Bridal,1
+Mobile Phone Repair,1
+Bus Tours,1
+Scottish,1
+Popcorn Shops,1
+Check Cashing/Pay-day Loans,1
+Home Theatre Installation,1
+TV Mounting,1
+Wheel & Rim Repair,1
+Auto Glass Services,1
+Bar Crawl,1
+Sports Betting,1
+Airport Lounges,1
+Watches,1
+Champagne Bars,1
+Party Supplies,1
+Car Dealers,1
+Toy Stores,1
+Oriental,1
+Adult,1
+Cards & Stationery,1
+Lawyers,1
+Discount Store,1
+Rolfing,1
+Cideries,1
+Ticket Sales,1
+Costumes,1
+Fire Departments,1
+Ski Resorts,1
+Used Bookstore,1
+Pet Stores,1
+Tonkatsu,1
+Donburi,1
+Outdoor Gear,1
+Fishing,1
+Club Crawl,1
+Cigar Bars,1
+Videos & Video Game Rental,1
+Motorcycle Dealers,1
+Fireworks,1
+Pita,1
+Art Museums,1
+Traditional Chinese Medicine,1
+Waxing,1
+Thrift Stores,1
+Escape Games,1
+Pawn Shops,1
+Pool & Billiards,1
+Billing Services,1
+Reflexology,1
+Souvenir Shops,1
+Real Estate Agents,1
+Property Management,1
+Skin Care,1
+Perfume,1
+Children's Clothing,1
+Women's Clothing,1
+Crane Services,1
+Beer Hall,1
+Photographers,1
+Office Cleaning,1
+Damage Restoration,1
+Home Cleaning,1
+Financial Advising,1
+Plumbing,1
+Soccer,1
+Eyewear & Opticians,1
+Taxis,1
+Airport Shuttles,1
+Train Stations,1
+Private Tutors,1
+Tutoring Centers,1
+Child Care & Day Care,1
+Couriers & Delivery Services,1
+Hardware Stores,1
+Drive-In Theater,1
+Shoe Stores,1
+Pest Control,1
+Business Consulting,1
+Party Equipment Rentals,1
+Fuzhou,1
+Paint & Sip,1
+Coffeeshops,1
+Historical Tours,1
+Walking Tours,1
+Conveyor Belt Sushi,1
+Food Tours,1
+Cannabis Dispensaries,1
+Vape Shops,1
+Parking,1
+Shipping Centers,1
+Flea Markets,1
+Tennis,1
+Team Building Activities,1
+Axe Throwing,1
+Furniture Reupholstery,1
+Pet Training,1
+Sports Wear,1
+Hotel bar,1
+Trains,1
+Shaved Snow,1
+Recycling Center,1
+Used,1
+Vintage & Consignment,1
+Maternity Wear,1
+Wine Tasting Classes,1
+South African,1
+Accessories,1
+Cabaret,1
+Libraries,1
+Dry Cleaning,1
+Laundromat,1
+Laundry Services,1
+Horse Racing,1
+Scandinavian,1
+Dentists,1
+General Dentistry,1
+Botanical Gardens,1
+Kitchen Supplies,1
+Veterinarians,1
+Wine Tours,1
+Contractors,1
+Service Stations,1
+Boat Tours,1
+Boat Charters,1
+Accountants,1
+Candle Stores,1
+Hainan,1
+Hospitals,1

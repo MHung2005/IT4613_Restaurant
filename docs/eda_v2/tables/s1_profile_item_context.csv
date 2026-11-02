@@ -1,0 +1,8 @@
+column,dtype,null_pct,n_unique
+business_id,str,0.0,16944.0
+n_reviews,int64,0.0,662.0
+avg_review_stars,float64,7.6,5217.0
+n_tips,int64,0.0,177.0
+review_doc,str,0.0,15658.0
+tip_doc,str,0.0,13884.0
+snippets,object,0.0,

@@ -5,7 +5,7 @@ PY = .venv/bin/python
 endif
 YELP_ZIP ?= $(HOME)/Downloads/Yelp-JSON.zip
 
-.PHONY: setup extract data experiments serving web dev test
+.PHONY: setup extract data eda experiments serving web dev test
 
 setup:            ## install Python (uv) and Node dependencies
 	uv sync
@@ -16,6 +16,9 @@ extract:          ## unpack the Yelp archive into data/raw
 
 data:             ## the four processed tables -> data/processed
 	$(PY) -m recsys.data.etl
+
+eda:              ## run the EDA notebooks 01 -> 08 -> docs/eda_v2 (needs `uv sync --group eda`)
+	$(PY) -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 notebooks/eda/0*.ipynb
 
 experiments:      ## offline evaluation -> experiments/results, docs/RESULTS.md
 	$(PY) -u -m recsys.experiments.run

@@ -116,3 +116,5 @@ và giao thức đánh giá.
 - Khi chạy trên Windows trong thư mục có dấu tiếng Việt, `threadpoolctl` không nạp được DLL. Mã nguồn đã xử lý
   bằng cách đặt `OPENBLAS_NUM_THREADS=1` và bỏ bước kiểm tra BLAS của `implicit` (xem `recsys/__init__.py`).
 - `docs/BAO_CAO.md` và `docs/eda/` là báo cáo của phiên bản đầy đủ trước khi rút gọn (nhiều thuật toán hơn).
+- EDA trên 4 bảng đã xử lý: `notebooks/eda/01–08` → `docs/eda_v2/EDA_REPORT.md` (chạy lại: `uv sync --group eda`
+  rồi `make eda`).

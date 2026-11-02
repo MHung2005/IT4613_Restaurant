@@ -1,0 +1,4 @@
+cột,nơi dùng,bằng chứng,quy tắc
+yelp_stars,kb.py (serving),"Spearman với tỷ lệ thích trong target: 0,716 so với 0,656 của điểm chỉ dùng quá khứ",Không dùng trong đánh giá offline; thay bằng avg_review_stars
+yelp_review_count,"kb.py (serving, khi không truyền popularity)","= số user khác nhau tính đến 2022 (khớp 99,7%)",Đánh giá offline dùng độ phổ biến tính từ fit (split.item_popularity)
+is_open,"service.py, kb.py (serving)","35,3% quán universe đã đóng tính đến 2022; lọc sẽ bỏ 10,4% cặp và 7,6% user đánh giá",Chỉ lọc ở serving

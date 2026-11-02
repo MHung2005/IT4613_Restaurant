@@ -1,0 +1,1151 @@
+{
+  "s1_quality": {
+    "rows": {
+      "restaurants": 16944,
+      "users": 370225,
+      "interactions": 1320592,
+      "item_context": 16944
+    },
+    "restaurants_cols_null_ge50": 10,
+    "restaurants_cols_null_ge20": 29,
+    "restaurants_cols_total": 52,
+    "interactions_date_min": "2005-02-15 23:06:26",
+    "interactions_date_max": "2022-01-19 14:46:34",
+    "yelping_since_min": "2004-10-12 05:36:53",
+    "yelping_since_max": "2022-01-19 12:15:47",
+    "users_blank_name": 0,
+    "restaurants_blank_text": {
+      "name": 0,
+      "address": 64,
+      "city": 0,
+      "postal_code": 1
+    },
+    "dist_center_km_quantiles": {
+      "0.5": 18.4,
+      "0.9": 43.9,
+      "0.99": 53.4,
+      "1.0": 58.5
+    },
+    "state_counts": {
+      "PA": 12641,
+      "NJ": 3341,
+      "DE": 961,
+      "NV": 1
+    },
+    "bad_postal_code": 1,
+    "restaurants_no_category": 46,
+    "restaurants_no_category_median_reviews": 8.0,
+    "hours_status": {
+      "ok": 14305,
+      "không có giờ": 2639
+    },
+    "ctx_no_review_before_cutoff": 1287,
+    "ctx_no_tip_before_cutoff": 3011,
+    "referential": {
+      "interactions.user_id ∉ users": 0,
+      "users không có tương tác nào": 0,
+      "interactions.business_id ∉ restaurants": 0,
+      "restaurants không có tương tác nào": 0,
+      "item_context.business_id ≠ restaurants (tập hợp)": 0
+    },
+    "review_count_ratio_quantiles": {
+      "0.01": 1.0,
+      "0.1": 1.0,
+      "0.5": 1.026,
+      "0.9": 1.095,
+      "0.99": 1.214
+    },
+    "review_count_ratio_gt1_pct": 61.28,
+    "review_count_total": {
+      "yelp": 1271660,
+      "interactions": 1320592
+    },
+    "review_count_exact_match_pct": {
+      "yelp_review_count = số review": 38.69,
+      "yelp_review_count = số user khác nhau": 99.7
+    },
+    "review_count_vs_users_max_abs_diff": 1,
+    "ctx_vs_inter": {
+      "exact_count_match_pct": 100.0,
+      "n_reviews_lt_recomputed": 0,
+      "total_missing_reviews": 0,
+      "avg_abs_diff_p99": 0.0,
+      "avg_abs_diff_max": 0.0
+    },
+    "users_review_before_signup": 8,
+    "users_review_before_signup_min_gap_days": -1981.478,
+    "repeat": {
+      "pairs_total": 1271694,
+      "pairs_repeated": 42641,
+      "pairs_repeated_pct": 3.35,
+      "extra_reviews": 48898,
+      "extra_reviews_pct_of_interactions": 3.7,
+      "max_reviews_per_pair": 24,
+      "exact_duplicates": 5,
+      "gap_days_median": 191.0,
+      "gap_le_1day_pct": 0.4,
+      "stars_unchanged_pct": 52.72,
+      "stars_up_pct": 23.1,
+      "stars_down_pct": 24.18
+    },
+    "target_revisit": {
+      "target_pairs": 72064,
+      "revisit_pairs": 2255,
+      "revisit_pct": 3.13
+    },
+    "checks_total": 32,
+    "checks_failed": 4
+  },
+  "s2_univariate": {
+    "users_join_year": {
+      "2004": 24,
+      "2005": 223,
+      "2006": 1177,
+      "2007": 3440,
+      "2008": 7230,
+      "2009": 15029,
+      "2010": 23672,
+      "2011": 37151,
+      "2012": 40249,
+      "2013": 41577,
+      "2014": 43455,
+      "2015": 43641,
+      "2016": 37187,
+      "2017": 25404,
+      "2018": 21712,
+      "2019": 16285,
+      "2020": 6834,
+      "2021": 5633,
+      "2022": 302
+    },
+    "users_join_year_peak": 2015,
+    "users_joined_before_cutoff_pct": 94.73,
+    "yelp_stars": {
+      "count": 16944.0,
+      "mean": 3.509,
+      "std": 0.8,
+      "min": 1.0,
+      "25%": 3.0,
+      "50%": 3.5,
+      "75%": 4.0,
+      "90%": 4.5,
+      "99%": 5.0,
+      "max": 5.0
+    },
+    "yelp_stars_mode": 4.0,
+    "yelp_review_count": {
+      "count": 16944.0,
+      "mean": 75.051,
+      "std": 156.462,
+      "min": 5.0,
+      "25%": 13.0,
+      "50%": 31.0,
+      "75%": 77.0,
+      "90%": 173.0,
+      "99%": 640.0,
+      "max": 5721.0
+    },
+    "price_counts": {
+      "$": 6172,
+      "$$": 7494,
+      "$$$": 646,
+      "$$$$": 66,
+      "không rõ": 2566
+    },
+    "is_open_pct": 66.05,
+    "state_counts": {
+      "PA": 12641,
+      "NJ": 3342,
+      "DE": 961
+    },
+    "n_cities": 466,
+    "philadelphia_share_pct": 34.56,
+    "top15_city_share_pct": 51.69,
+    "n_postal_codes": 366,
+    "n_categories": 511,
+    "categories_per_restaurant": {
+      "count": 16944.0,
+      "mean": 3.213,
+      "std": 2.064,
+      "min": 0.0,
+      "25%": 2.0,
+      "50%": 3.0,
+      "75%": 4.0,
+      "90%": 6.0,
+      "99%": 10.0,
+      "max": 34.0
+    },
+    "categories_lt10_restaurants": 304,
+    "categories_needed_for_coverage_pct": {
+      "80": 15,
+      "90": 26,
+      "95": 37,
+      "99": 86
+    },
+    "top10_categories": {
+      "Pizza": 2989,
+      "Sandwiches": 2926,
+      "Nightlife": 2405,
+      "American (Traditional)": 2373,
+      "Bars": 2296,
+      "Italian": 2057,
+      "American (New)": 1931,
+      "Breakfast & Brunch": 1805,
+      "Coffee & Tea": 1462,
+      "Burgers": 1411
+    },
+    "bool_attributes": 34,
+    "bool_attributes_near_constant": {
+      "ambience_touristy": 0.34,
+      "ambience_upscale": 0.68,
+      "parking_validated": 1.21,
+      "parking_valet": 1.52,
+      "ambience_romantic": 1.84,
+      "ambience_hipster": 2.04,
+      "ambience_divey": 2.3,
+      "ambience_intimate": 2.41,
+      "parking_garage": 3.83,
+      "takeout": 96.07
+    },
+    "enum_attributes": {
+      "alcohol": {
+        "none": 8960,
+        "beer_and_wine": 530,
+        "full_bar": 3529,
+        "missing": 3925
+      },
+      "wifi": {
+        "no": 5696,
+        "free": 6282,
+        "paid": 78,
+        "missing": 4888
+      },
+      "noise": {
+        "quiet": 2532,
+        "average": 7629,
+        "loud": 762,
+        "very_loud": 303,
+        "missing": 5718
+      },
+      "attire": {
+        "casual": 12379,
+        "dressy": 232,
+        "formal": 22,
+        "missing": 4311
+      }
+    },
+    "hours": {
+      "has_hours": 14305,
+      "days_open": {
+        "count": 14305.0,
+        "mean": 6.184,
+        "std": 1.411,
+        "min": 0.0,
+        "25%": 6.0,
+        "50%": 7.0,
+        "75%": 7.0,
+        "90%": 7.0,
+        "99%": 7.0,
+        "max": 7.0
+      },
+      "weekly_hours": {
+        "count": 14305.0,
+        "mean": 65.308,
+        "std": 26.493,
+        "min": 0.0,
+        "25%": 49.0,
+        "50%": 67.5,
+        "75%": 81.0,
+        "90%": 98.0,
+        "99%": 126.0,
+        "max": 168.0
+      },
+      "open_7_days_pct": 55.32,
+      "has_unknown_day_pct": 18.31,
+      "late_night_pct": 39.36,
+      "open_24h_pct": 0.06,
+      "status_by_weekday_pct": {
+        "T2": {
+          "mở": 65.87,
+          "đóng": 16.06,
+          "không rõ": 18.07
+        },
+        "T3": {
+          "mở": 89.07,
+          "đóng": 7.89,
+          "không rõ": 3.05
+        },
+        "T4": {
+          "mở": 94.25,
+          "đóng": 2.68,
+          "không rõ": 3.06
+        },
+        "T5": {
+          "mở": 95.81,
+          "đóng": 1.11,
+          "không rõ": 3.08
+        },
+        "T6": {
+          "mở": 96.15,
+          "đóng": 0.66,
+          "không rõ": 3.19
+        },
+        "T7": {
+          "mở": 93.91,
+          "đóng": 2.86,
+          "không rõ": 3.23
+        },
+        "CN": {
+          "mở": 83.32,
+          "đóng": 13.61,
+          "không rõ": 3.07
+        }
+      }
+    },
+    "stars_pct": {
+      "1": 12.14,
+      "2": 9.21,
+      "3": 12.58,
+      "4": 25.78,
+      "5": 40.29
+    },
+    "stars_mean": 3.729,
+    "liked_pct": 66.07,
+    "reviews_per_user": {
+      "count": 370225.0,
+      "mean": 3.567,
+      "std": 11.854,
+      "min": 1.0,
+      "25%": 1.0,
+      "50%": 1.0,
+      "75%": 3.0,
+      "90%": 6.0,
+      "99%": 37.0,
+      "max": 1702.0
+    },
+    "users_single_review_pct": 56.89,
+    "reviews_per_item": {
+      "count": 16944.0,
+      "mean": 77.939,
+      "std": 161.088,
+      "min": 5.0,
+      "25%": 13.0,
+      "50%": 32.0,
+      "75%": 81.0,
+      "90%": 181.0,
+      "99%": 663.57,
+      "max": 5778.0
+    },
+    "ctx_n_reviews": {
+      "count": 16944.0,
+      "mean": 63.292,
+      "std": 139.559,
+      "min": 0.0,
+      "25%": 9.0,
+      "50%": 23.0,
+      "75%": 65.0,
+      "90%": 149.0,
+      "99%": 574.57,
+      "max": 5036.0
+    },
+    "ctx_n_tips": {
+      "count": 16944.0,
+      "mean": 9.186,
+      "std": 19.106,
+      "min": 0.0,
+      "25%": 1.0,
+      "50%": 4.0,
+      "75%": 10.0,
+      "90%": 22.0,
+      "99%": 83.0,
+      "max": 693.0
+    },
+    "ctx_avg_review_stars": {
+      "count": 15657.0,
+      "mean": 3.501,
+      "std": 0.782,
+      "min": 1.0,
+      "25%": 3.0,
+      "50%": 3.6,
+      "75%": 4.074,
+      "90%": 4.435,
+      "99%": 5.0,
+      "max": 5.0
+    },
+    "ctx_review_words": {
+      "count": 15657.0,
+      "mean": 2015.791,
+      "std": 1141.519,
+      "min": 18.0,
+      "25%": 992.0,
+      "50%": 2099.0,
+      "75%": 2813.0,
+      "90%": 3461.4,
+      "99%": 4828.28,
+      "max": 8042.0
+    },
+    "ctx_tip_words": {
+      "count": 13933.0,
+      "mean": 98.965,
+      "std": 106.957,
+      "min": 1.0,
+      "25%": 22.0,
+      "50%": 56.0,
+      "75%": 137.0,
+      "90%": 270.0,
+      "99%": 435.0,
+      "max": 1015.0
+    },
+    "ctx_reviews_lt5_pct": 11.26,
+    "ctx_doc_capped_pct": 44.17
+  },
+  "s3_matrix": {
+    "matrix_all": {
+      "users": 370225,
+      "items": 16944,
+      "pairs": 1271694,
+      "density_pct": 0.0203,
+      "pairs_per_user_mean": 3.43,
+      "pairs_per_item_mean": 75.1
+    },
+    "item_popularity": {
+      "gini": 0.6426,
+      "share_of_pairs_pct": {
+        "top_1pct": 15.26,
+        "top_5pct": 36.47,
+        "top_10pct": 50.81,
+        "top_20pct": 68.09,
+        "top_50pct": 90.43
+      },
+      "items_for_50pct_pairs": 1636,
+      "items_for_50pct_pairs_pct": 9.66,
+      "lt10_users_pct": 16.86
+    },
+    "user_activity": {
+      "gini": 0.6044,
+      "cold_users_pct": 85.68,
+      "cold_pairs_pct": 37.91,
+      "buckets": {
+        "1": {
+          "users_pct": 57.62,
+          "pairs_pct": 16.77
+        },
+        "2–4": {
+          "users_pct": 28.06,
+          "pairs_pct": 21.14
+        },
+        "5–9": {
+          "users_pct": 8.42,
+          "pairs_pct": 15.74
+        },
+        "10–19": {
+          "users_pct": 3.61,
+          "pairs_pct": 13.82
+        },
+        "20–49": {
+          "users_pct": 1.66,
+          "pairs_pct": 14.15
+        },
+        "≥ 50": {
+          "users_pct": 0.63,
+          "pairs_pct": 18.38
+        }
+      }
+    },
+    "k_core": {
+      "1": {
+        "users_kept_pct": 100.0,
+        "items_kept_pct": 100.0,
+        "pairs_kept_pct": 100.0,
+        "density_pct": 0.0203
+      },
+      "2": {
+        "users_kept_pct": 42.38,
+        "items_kept_pct": 99.88,
+        "pairs_kept_pct": 83.22,
+        "density_pct": 0.0399
+      },
+      "3": {
+        "users_kept_pct": 26.36,
+        "items_kept_pct": 98.84,
+        "pairs_kept_pct": 73.87,
+        "density_pct": 0.0575
+      },
+      "5": {
+        "users_kept_pct": 14.19,
+        "items_kept_pct": 88.24,
+        "pairs_kept_pct": 61.46,
+        "density_pct": 0.0995
+      },
+      "10": {
+        "users_kept_pct": 5.42,
+        "items_kept_pct": 57.21,
+        "pairs_kept_pct": 42.33,
+        "density_pct": 0.277
+      },
+      "20": {
+        "users_kept_pct": 1.56,
+        "items_kept_pct": 24.02,
+        "pairs_kept_pct": 21.65,
+        "density_pct": 1.1721
+      }
+    },
+    "matrix_fit": {
+      "cutoff": "2019-07-01",
+      "users": 296470,
+      "items": 12216,
+      "pairs": 1013781,
+      "density_pct": 0.028,
+      "items_dropped_by_min_item_train": 4728,
+      "cold_users_pct": 85.65,
+      "single_item_users_pct": 57.43,
+      "item_gini": 0.5905
+    },
+    "item_knn": {
+      "co_neighbours": {
+        "count": 12216.0,
+        "mean": 1367.8,
+        "std": 1271.5,
+        "min": 6.0,
+        "25%": 441.8,
+        "50%": 994.0,
+        "75%": 1851.5,
+        "max": 9940.0
+      },
+      "items_lt_k_neighbours_pct": 9.32,
+      "items_lt_k_neighbours_ge5_pct": 87.27,
+      "items_no_neighbour_ge5_pct": 30.94,
+      "items_no_neighbour_ge10_pct": 64.95,
+      "median_co_in_top200": 2.0,
+      "median_shrink_factor_top200": 0.167
+    },
+    "popularity_bias_by_activity": {
+      "median_item_pop": {
+        "1": 163.0,
+        "2–4": 194.0,
+        "5–9": 172.0,
+        "10–19": 176.0,
+        "20–49": 187.5,
+        "≥ 50": 213.0
+      },
+      "head10_share_pct": {
+        "1": 48.09,
+        "2–4": 50.11,
+        "5–9": 49.91,
+        "10–19": 50.77,
+        "20–49": 52.18,
+        "≥ 50": 53.87
+      }
+    }
+  },
+  "s4_ratings": {
+    "stars_by_user_activity": {
+      "1": {
+        "mean": 3.57,
+        "liked_pct": 62.23,
+        "extreme_1_or_5_pct": 70.96
+      },
+      "2–4": {
+        "mean": 3.72,
+        "liked_pct": 66.21,
+        "extreme_1_or_5_pct": 61.97
+      },
+      "5–9": {
+        "mean": 3.78,
+        "liked_pct": 67.64,
+        "extreme_1_or_5_pct": 55.55
+      },
+      "10–19": {
+        "mean": 3.78,
+        "liked_pct": 67.55,
+        "extreme_1_or_5_pct": 49.99
+      },
+      "20–49": {
+        "mean": 3.77,
+        "liked_pct": 66.91,
+        "extreme_1_or_5_pct": 42.71
+      },
+      "≥ 50": {
+        "mean": 3.77,
+        "liked_pct": 66.16,
+        "extreme_1_or_5_pct": 31.77
+      }
+    },
+    "user_bias_ge5": {
+      "users": 53011,
+      "mean_of_user_means": 3.78,
+      "std_of_user_means": 0.715,
+      "user_mean_p10_p90": [
+        2.83,
+        4.62
+      ],
+      "median_within_user_std": 1.09,
+      "constant_raters_pct": 4.02,
+      "all_liked_pct": 12.84,
+      "none_liked_pct": 1.23,
+      "var_explained_by_user_mean_pct": 22.07
+    },
+    "item_bias": {
+      "spearman_pop_vs_mean": 0.17,
+      "spearman_pop_vs_mean_items_ge10": 0.197,
+      "item_mean_std_items_ge10": 0.754,
+      "liked_pct_by_pop_decile": {
+        "D1": 56.92,
+        "D2": 55.84,
+        "D3": 54.98,
+        "D4": 54.58,
+        "D5": 58.39,
+        "D6": 58.13,
+        "D7": 61.59,
+        "D8": 63.03,
+        "D9": 65.11,
+        "D10": 68.47
+      }
+    },
+    "threshold": {
+      "positive_pct": {
+        "stars ≥ 3": 78.58,
+        "stars ≥ 4 (dự án)": 66.04,
+        "stars = 5": 40.33
+      },
+      "relative_positive_pct_ge5": 59.45,
+      "abs_vs_relative_agreement_pct": 88.9,
+      "relative_only_pct": 1.76,
+      "absolute_only_pct": 9.33,
+      "liked_pct_fit": 65.77,
+      "liked_pct_target": 66.81,
+      "target_users_without_liked_pct": 30.65
+    },
+    "sources": {
+      "yelp_eq_round_half_all_mean_pct": 94.98,
+      "abs_diff_yelp_vs_pre_cutoff_median": 0.146,
+      "abs_diff_yelp_vs_pre_cutoff_p90": 0.367,
+      "leak_test_items": 3867,
+      "leak_test": {
+        "avg_review_stars (trước CUTOFF)": {
+          "pearson": 0.677,
+          "spearman": 0.656
+        },
+        "yelp_stars (2022)": {
+          "pearson": 0.743,
+          "spearman": 0.716
+        },
+        "TB interactions (mọi thời gian)": {
+          "pearson": 0.758,
+          "spearman": 0.735
+        }
+      }
+    }
+  },
+  "s5_temporal_split": {
+    "timeline": {
+      "reviews_per_year": {
+        "2005": 122,
+        "2006": 959,
+        "2007": 5089,
+        "2008": 14695,
+        "2009": 25935,
+        "2010": 41797,
+        "2011": 60219,
+        "2012": 72968,
+        "2013": 90177,
+        "2014": 110098,
+        "2015": 134112,
+        "2016": 138311,
+        "2017": 148422,
+        "2018": 152088,
+        "2019": 150580,
+        "2020": 82993,
+        "2021": 87721,
+        "2022": 4306
+      },
+      "peak_month": "2018-07-01",
+      "peak_month_reviews": 14038,
+      "fit_reviews": 1072420,
+      "target_reviews": 73152,
+      "after_target_reviews": 175020,
+      "fit_share_pct": 81.21,
+      "apr2020_vs_apr2019_pct": 28.2
+    },
+    "seasonality": {
+      "min_hour": 4,
+      "max_hour": 20,
+      "share_03_06h_pct": 1.26,
+      "dow_pct": {
+        "0": 14.38,
+        "1": 12.76,
+        "2": 12.83,
+        "3": 12.39,
+        "4": 13.55,
+        "5": 16.4,
+        "6": 17.68
+      },
+      "target_months_share_pct": 50.3
+    },
+    "stars_by_year": {
+      "2007": {
+        "n": 5089,
+        "mean_stars": 3.795,
+        "liked_pct": 66.595
+      },
+      "2008": {
+        "n": 14695,
+        "mean_stars": 3.68,
+        "liked_pct": 63.79
+      },
+      "2009": {
+        "n": 25935,
+        "mean_stars": 3.659,
+        "liked_pct": 63.686
+      },
+      "2010": {
+        "n": 41797,
+        "mean_stars": 3.676,
+        "liked_pct": 64.598
+      },
+      "2011": {
+        "n": 60219,
+        "mean_stars": 3.65,
+        "liked_pct": 63.943
+      },
+      "2012": {
+        "n": 72968,
+        "mean_stars": 3.64,
+        "liked_pct": 63.685
+      },
+      "2013": {
+        "n": 90177,
+        "mean_stars": 3.65,
+        "liked_pct": 64.076
+      },
+      "2014": {
+        "n": 110098,
+        "mean_stars": 3.711,
+        "liked_pct": 65.987
+      },
+      "2015": {
+        "n": 134112,
+        "mean_stars": 3.722,
+        "liked_pct": 66.065
+      },
+      "2016": {
+        "n": 138311,
+        "mean_stars": 3.732,
+        "liked_pct": 66.332
+      },
+      "2017": {
+        "n": 148422,
+        "mean_stars": 3.76,
+        "liked_pct": 66.911
+      },
+      "2018": {
+        "n": 152088,
+        "mean_stars": 3.765,
+        "liked_pct": 66.94
+      },
+      "2019": {
+        "n": 150580,
+        "mean_stars": 3.766,
+        "liked_pct": 66.855
+      },
+      "2020": {
+        "n": 82993,
+        "mean_stars": 3.804,
+        "liked_pct": 68.124
+      },
+      "2021": {
+        "n": 87721,
+        "mean_stars": 3.754,
+        "liked_pct": 66.553
+      },
+      "2022": {
+        "n": 4306,
+        "mean_stars": 3.797,
+        "liked_pct": 68.37
+      }
+    },
+    "eval_funnel": {
+      "1. cặp target": 72064,
+      "2. user đã biết": 42045,
+      "3. quán trong universe": 36805,
+      "4. được thích": 24632,
+      "5. chưa thấy trong fit": 23246
+    },
+    "eval_set": {
+      "fit_users": 296470,
+      "items": 12216,
+      "eval_users": 11774,
+      "eval_pairs": 23246,
+      "eval_cold_pct": 53.26,
+      "relevant_per_user_mean": 1.974,
+      "target_users_total": 40735,
+      "target_users_new_pct": 52.83
+    },
+    "eval_composition": {
+      "1": {
+        "eval_users_pct": 23.04,
+        "fit_users_pct": 57.43,
+        "rate_in_eval_pct": 1.59
+      },
+      "2–4": {
+        "eval_users_pct": 30.22,
+        "fit_users_pct": 28.22,
+        "rate_in_eval_pct": 4.25
+      },
+      "5–9": {
+        "eval_users_pct": 18.58,
+        "fit_users_pct": 8.51,
+        "rate_in_eval_pct": 8.67
+      },
+      "10–19": {
+        "eval_users_pct": 12.47,
+        "fit_users_pct": 3.57,
+        "rate_in_eval_pct": 13.86
+      },
+      "20–49": {
+        "eval_users_pct": 9.48,
+        "fit_users_pct": 1.64,
+        "rate_in_eval_pct": 23.01
+      },
+      "≥ 50": {
+        "eval_users_pct": 6.21,
+        "fit_users_pct": 0.63,
+        "rate_in_eval_pct": 39.24
+      }
+    },
+    "staleness_years": {
+      "median_all": 0.48,
+      "median_cold": 0.85,
+      "median_warm": 0.25,
+      "within_1y_pct": 67.65,
+      "over_3y_pct": 9.55
+    },
+    "sensitivity": [
+      {
+        "cutoff": "2018-07-01",
+        "min_item": 5,
+        "items": 13898,
+        "fit_users": 254494,
+        "eval_users": 12005,
+        "eval_pairs": 23689,
+        "eval_cold_pct": 53.86,
+        "target_pairs_kept_pct": 31.93,
+        "lost_item_outside_pct": 9.82
+      },
+      {
+        "cutoff": "2018-07-01",
+        "min_item": 10,
+        "items": 11098,
+        "fit_users": 251115,
+        "eval_users": 11572,
+        "eval_pairs": 22797,
+        "eval_cold_pct": 53.88,
+        "target_pairs_kept_pct": 30.72,
+        "lost_item_outside_pct": 12.96
+      },
+      {
+        "cutoff": "2018-07-01",
+        "min_item": 20,
+        "items": 8177,
+        "fit_users": 243235,
+        "eval_users": 10807,
+        "eval_pairs": 21137,
+        "eval_cold_pct": 54.36,
+        "target_pairs_kept_pct": 28.49,
+        "lost_item_outside_pct": 18.94
+      },
+      {
+        "cutoff": "2019-01-01",
+        "min_item": 5,
+        "items": 14443,
+        "fit_users": 277174,
+        "eval_users": 12518,
+        "eval_pairs": 25146,
+        "eval_cold_pct": 53.89,
+        "target_pairs_kept_pct": 32.96,
+        "lost_item_outside_pct": 9.12
+      },
+      {
+        "cutoff": "2019-01-01",
+        "min_item": 10,
+        "items": 11654,
+        "fit_users": 273776,
+        "eval_users": 12139,
+        "eval_pairs": 24251,
+        "eval_cold_pct": 53.89,
+        "target_pairs_kept_pct": 31.79,
+        "lost_item_outside_pct": 12.24
+      },
+      {
+        "cutoff": "2019-01-01",
+        "min_item": 20,
+        "items": 8640,
+        "fit_users": 265580,
+        "eval_users": 11357,
+        "eval_pairs": 22507,
+        "eval_cold_pct": 54.24,
+        "target_pairs_kept_pct": 29.5,
+        "lost_item_outside_pct": 18.01
+      },
+      {
+        "cutoff": "2019-07-01",
+        "min_item": 5,
+        "items": 15007,
+        "fit_users": 299938,
+        "eval_users": 12219,
+        "eval_pairs": 24189,
+        "eval_cold_pct": 53.11,
+        "target_pairs_kept_pct": 33.57,
+        "lost_item_outside_pct": 9.05
+      },
+      {
+        "cutoff": "2019-07-01",
+        "min_item": 10,
+        "items": 12216,
+        "fit_users": 296470,
+        "eval_users": 11774,
+        "eval_pairs": 23246,
+        "eval_cold_pct": 53.26,
+        "target_pairs_kept_pct": 32.26,
+        "lost_item_outside_pct": 12.46
+      },
+      {
+        "cutoff": "2019-07-01",
+        "min_item": 20,
+        "items": 9105,
+        "fit_users": 287971,
+        "eval_users": 11080,
+        "eval_pairs": 21668,
+        "eval_cold_pct": 53.58,
+        "target_pairs_kept_pct": 30.07,
+        "lost_item_outside_pct": 18.03
+      }
+    ],
+    "is_open_effect": {
+      "universe_closed_by_2022_pct": 35.29,
+      "eval_pairs_on_closed_pct": 10.45,
+      "eval_users_all_relevant_closed_pct": 7.57
+    }
+  },
+  "s6_item_features": {
+    "spatial": {
+      "within_5km_pct": 23.48,
+      "within_10km_pct": 31.08,
+      "median_km": 18.4
+    },
+    "travel_radius_km": {
+      "count": 78650.0,
+      "mean": 4.41,
+      "std": 5.08,
+      "min": 0.0,
+      "25%": 0.85,
+      "50%": 2.29,
+      "75%": 6.47,
+      "90%": 11.29,
+      "max": 58.33
+    },
+    "distance_test": {
+      "quán được thích (thật)": {
+        "median_km": 7.4,
+        "within_5km_pct": 41.92,
+        "within_10km_pct": 58.81
+      },
+      "ngẫu nhiên theo độ phổ biến": {
+        "median_km": 20.09,
+        "within_5km_pct": 19.91,
+        "within_10km_pct": 27.82
+      },
+      "ngẫu nhiên đều": {
+        "median_km": 24.47,
+        "within_5km_pct": 11.43,
+        "within_10km_pct": 18.66
+      }
+    },
+    "category_lift_top_pairs": {
+      "Japanese + Sushi Bars": 17.38,
+      "Event Planning & Services + Caterers": 15.7,
+      "Asian Fusion + Sushi Bars": 7.83,
+      "Japanese + Asian Fusion": 7.24,
+      "Nightlife + Bars": 7.05,
+      "Burgers + Fast Food": 5.15,
+      "Chinese + Asian Fusion": 4.82,
+      "Coffee & Tea + Cafes": 4.54
+    },
+    "category_stars": {
+      "lowest": {
+        "Fast Food": 2.84,
+        "Tex-Mex": 3.01,
+        "Burgers": 3.03,
+        "Chicken Wings": 3.03,
+        "Sports Bars": 3.15
+      },
+      "highest": {
+        "Bubble Tea": 4.04,
+        "Vegan": 4.05,
+        "Meat Shops": 4.07,
+        "Food Stands": 4.08,
+        "Food Trucks": 4.14
+      },
+      "spread": 1.3
+    },
+    "category_test_pct": {
+      "quán được thích (thật)": {
+        "cold": 46.48,
+        "warm": 90.26,
+        "all": 72.8
+      },
+      "ngẫu nhiên theo độ phổ biến": {
+        "cold": 38.15,
+        "warm": 85.48,
+        "all": 66.6
+      },
+      "ngẫu nhiên đều": {
+        "cold": 34.51,
+        "warm": 83.06,
+        "all": 63.69
+      }
+    },
+    "attribute_effects": {
+      "top_positive": {
+        "ambience_trendy": 0.302,
+        "parking_street": 0.337,
+        "ambience_romantic": 0.347,
+        "ambience_hipster": 0.438,
+        "ambience_intimate": 0.506
+      },
+      "top_negative": {
+        "credit_cards": -0.414,
+        "happy_hour": -0.411,
+        "meal_latenight": -0.257,
+        "has_tv": -0.256,
+        "wheelchair": -0.25
+      },
+      "missing_less_popular_attrs": 34,
+      "attrs": 34,
+      "missing_vs_declared_pop_ratio_median": 0.456
+    },
+    "attribute_strong_corr": {
+      "meal_breakfast ~ meal_brunch": 0.64,
+      "reservations ~ table_service": 0.55,
+      "ambience_casual ~ meal_lunch": 0.55,
+      "meal_dinner ~ meal_lunch": 0.49,
+      "meal_dinner ~ ambience_casual": 0.45,
+      "parking_street ~ parking_lot": -0.42
+    },
+    "price": {
+      "$": {
+        "n": 4608,
+        "stars": 3.468,
+        "median_reviews": 28.0
+      },
+      "$$": {
+        "n": 6548,
+        "stars": 3.54,
+        "median_reviews": 58.0
+      },
+      "$$$": {
+        "n": 555,
+        "stars": 3.649,
+        "median_reviews": 78.0
+      },
+      "$$$$": {
+        "n": 46,
+        "stars": 3.815,
+        "median_reviews": 106.5
+      },
+      "không rõ": {
+        "n": 592,
+        "stars": 3.803,
+        "median_reviews": 16.0
+      }
+    }
+  },
+  "s7_text": {
+    "coverage_pct": {
+      "ngoài universe CF": {
+        "has_review": 72.78,
+        "has_tip": 49.01,
+        "has_any": 73.31,
+        "n_items": 4728
+      },
+      "trong universe CF": {
+        "has_review": 100.0,
+        "has_tip": 95.09,
+        "has_any": 100.0,
+        "n_items": 12216
+      }
+    },
+    "text_volume_by_reviews": {
+      "0": {
+        "items": 1287,
+        "median_words": 0.0,
+        "median_terms": 0.0
+      },
+      "1–4": {
+        "items": 621,
+        "median_words": 246.0,
+        "median_terms": 97.0
+      },
+      "5–9": {
+        "items": 2687,
+        "median_words": 597.0,
+        "median_terms": 224.0
+      },
+      "10–29": {
+        "items": 4865,
+        "median_words": 1558.0,
+        "median_terms": 535.0
+      },
+      "≥ 30": {
+        "items": 7484,
+        "median_words": 2918.0,
+        "median_terms": 945.0
+      }
+    },
+    "tfidf_vocab_size": 40000,
+    "category_terms": {
+      "Pizza": "pizza, crust, delivery, pizzas, pizza place, best pizza, pie, good pizza, slice, wings",
+      "Japanese": "sushi, japanese, tempura, sashimi, miso, rolls, roll, miso soup, tuna, hibachi",
+      "Mexican": "mexican, tacos, burrito, mexican food, taco, salsa, guacamole, chips, authentic mexican, burritos",
+      "Vegan": "vegan, vegan food, healthy, vegetarian, vegan options, smoothie, seitan, smoothies, gluten, kale",
+      "Coffee & Tea": "coffee, wawa, latte, gas, breakfast, morning, coffee shop, dunkin, iced, cafe",
+      "Bars": "bar, beer, bartender, drinks, happy hour, beers, bartenders, drink, beer selection, music",
+      "Cheesesteaks": "cheesesteak, cheesesteaks, steaks, cheese steak, pizza, steak, hoagie, fries, hoagies, cheese steaks",
+      "Fast Food": "fast food, drive, mcdonald, fast, location, mcdonalds, employees, wendy, window, burger king"
+    },
+    "noise": {
+      "docs": 15682,
+      "non_ascii_char_pct_median": 0.0,
+      "docs_non_ascii_gt5pct": 3,
+      "docs_with_url_pct": 5.09
+    },
+    "signal_auc": {
+      "khoảng cách": {
+        "cold": 0.787,
+        "warm": 0.7929,
+        "all": 0.7905
+      },
+      "độ phổ biến": {
+        "cold": 0.7522,
+        "warm": 0.7593,
+        "all": 0.7565
+      },
+      "text": {
+        "cold": 0.6558,
+        "warm": 0.7439,
+        "all": 0.7088
+      },
+      "attrs": {
+        "cold": 0.6016,
+        "warm": 0.6602,
+        "all": 0.6369
+      },
+      "cats": {
+        "cold": 0.5473,
+        "warm": 0.6003,
+        "all": 0.5792
+      }
+    },
+    "signal_auc_pairs": 23246
+  }
+}

@@ -1,0 +1,6 @@
+#,giả thuyết,căn cứ
+1,Xếp hạng lại kết quả CF theo khoảng cách tới vùng quen thuộc của user cải thiện độ chính xác,"quán được thích cách tâm user trung vị 7,4 km so với 20,1 km; AUC khoảng cách 0,790 cao nhất"
+2,"Hybrid text + độ phổ biến + khoảng cách, trọng số theo độ dài lịch sử, vượt Content chỉ dùng text","text: cold 0,656 và warm 0,744; độ phổ biến và khoảng cách gần như không đổi giữa hai nhóm"
+3,ItemKNN với k nhỏ hơn hoặc shrink lớn hơn không kém (hoặc tốt hơn) cấu hình hiện tại,láng giềng chủ yếu dựa trên 2 user chung
+4,"Với mô hình implicit, bỏ review ≤ 2★ khỏi tương tác dương giúp ích cho cold user","user chỉ có 1 review chấm cực đoan (1★ hoặc 5★) 71,0%"
+5,Dùng cutoff sớm hơn (2019-01) làm tập validation để chọn siêu tham số,thành phần tập đánh giá ổn định giữa các cutoff (GĐ 5)

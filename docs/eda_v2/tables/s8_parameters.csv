@@ -1,0 +1,9 @@
+tham số,giá trị,kết luận,bằng chứng
+LIKE_THRESHOLD,4,Giữ,"66,0% cặp dương tính; đồng thuận 88,9% với ngưỡng tương đối theo user; ổn định giữa fit (65,8%) và target (66,8%)"
+MIN_ITEM_TRAIN,10,Giữ,"loại 4.728 quán khỏi universe CF, nhưng đổi 5 → 20 chỉ làm số user đánh giá dao động 11.080–12.219; 73,3% quán bị loại vẫn có văn bản cho content"
+COLD_USER_MAX,4,"Giữ, báo cáo theo nhóm","85,7% user là cold nhưng chỉ 37,9% tương tác; 53,3% user đánh giá là cold"
+CUTOFF / TEST_END,2019-07-01 / 2020-01-01,Giữ,"target nằm trọn trước COVID (tháng 4/2020 chỉ còn 28,2% so với 4/2019); đổi cutoff 2018-07 → 2019-07 giữ số user đánh giá trong 10.807–12.518"
+CITY_CENTER (vị trí mặc định),"(39.9526, -75.1652)",Chỉ dùng làm dự phòng,"chỉ 23,5% quán trong 5 km quanh City Hall; bán kính di chuyển trung vị 2,3 km"
+REVIEWS_PER_DOC (etl.py),30,Giữ,"44,2% quán chạm trần; vector TF-IDF đã bão hoà sau khoảng 30 review"
+ItemKNN k / shrink,200 / 10,"Nên thử k nhỏ hơn, shrink lớn hơn","trung vị số user chung trong top-200 láng giềng = 2 (shrink ≈ 0,17); 65,0% quán không có láng giềng nào chung ≥ 10 user"
+Content weights (run.py),text = 1,Nên thử hybrid,"AUC: text 0,709 < độ phổ biến 0,756 < khoảng cách 0,790"

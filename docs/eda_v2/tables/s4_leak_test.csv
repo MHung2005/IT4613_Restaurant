@@ -1,0 +1,4 @@
+source,pearson,spearman
+avg_review_stars (trước CUTOFF),0.677,0.656
+yelp_stars (2022),0.743,0.716
+TB interactions (mọi thời gian),0.758,0.735

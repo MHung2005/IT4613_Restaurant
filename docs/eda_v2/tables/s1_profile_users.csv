@@ -1,0 +1,4 @@
+column,dtype,null_pct,n_unique
+user_id,str,0.0,370225
+name,str,0.0,41380
+yelping_since,datetime64[us],0.0,369981
