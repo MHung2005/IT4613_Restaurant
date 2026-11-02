@@ -2,9 +2,12 @@
 
 Outputs in ``data/processed/``:
 
-* ``restaurants.parquet``  one row per restaurant of the metro: location, Yelp stars, parsed attributes/hours (D7, D8)
+* ``restaurants.parquet``  one row per restaurant of the metro: location, Yelp stars, parsed attributes/hours (D7, D8);
+                           ``state`` is taken from the ZIP code when it implies one
 * ``users.parquet``        users with at least one review of a metro restaurant: display name, join date
-* ``interactions.parquet`` every review (user, restaurant, stars, date) in local time, without text;
+                           (never later than their first review)
+* ``interactions.parquet`` every review (user, restaurant, stars, date) in local time, without text, minus reviews
+                           submitted twice (same user, restaurant and timestamp);
                            the temporal split deduplicates repeat visits within its own fit period (D2, D4)
 * ``item_context.parquet`` per-restaurant features from reviews and tips written before ``CUTOFF``:
                            counts, mean review stars, a review document, a tip document and 3 review snippets
@@ -23,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 from recsys.config import CUTOFF, LOCAL_TZ, METRO, PROCESSED, RAW, TABLES
-from recsys.data.parsing import parse_attributes, parse_hours
+from recsys.data.parsing import parse_attributes, parse_hours, state_from_zip
 
 REVIEWS_PER_DOC = 30  # most recent reviews concatenated into a restaurant's review document
 TIPS_PER_DOC = 30
@@ -78,7 +81,8 @@ def build_restaurants(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
     hours = [parse_hours(h if isinstance(h, dict) else None) for h in b.hours]
     rest = pd.DataFrame({
         "business_id": b.business_id, "name": b.name, "address": b.address, "city": b.city.str.strip(),
-        "state": b.state, "postal_code": b.postal_code, "latitude": b.latitude, "longitude": b.longitude,
+        "state": b.postal_code.map(state_from_zip).fillna(b.state),  # the ZIP code overrides state typos
+        "postal_code": b.postal_code, "latitude": b.latitude, "longitude": b.longitude,
         "yelp_stars": b.stars, "yelp_review_count": b.review_count, "is_open": b.is_open.astype(bool),
         "categories": [[c for c in lst if c not in ("Restaurants", "Food")] for lst in b.cat_list],
         "hours_json": [json.dumps(h) if h is not None else None for h in hours],
@@ -138,6 +142,8 @@ def build() -> None:
             review_id:'VARCHAR', user_id:'VARCHAR', business_id:'VARCHAR', stars:'DOUBLE',
             text:'VARCHAR', date:'TIMESTAMP'}}) r
         SEMI JOIN resto USING (business_id)
+        -- a few reviews were submitted twice (same user, restaurant and second, new review_id): keep one
+        QUALIFY row_number() OVER (PARTITION BY r.user_id, r.business_id, r.date ORDER BY r.review_id) = 1
     """)
     con.sql(f"""
         CREATE TEMP TABLE tip_text AS
@@ -147,12 +153,13 @@ def build() -> None:
         SEMI JOIN resto USING (business_id)
     """)
 
-    # ---- users (only those who reviewed a metro restaurant; snapshot stats are NOT kept, D5)
+    # ---- users (only those who reviewed a metro restaurant; snapshot stats are NOT kept, D5).
+    # A handful of raw ``yelping_since`` dates are later than the user's first review: clamp them to it.
     users = con.sql(f"""
-        SELECT u.user_id, u.name, {local_ts('u.yelping_since')} AS yelping_since
+        SELECT u.user_id, u.name, LEAST({local_ts('u.yelping_since')}, f.first_review) AS yelping_since
         FROM read_json('{raw("user")}', format='newline_delimited', maximum_object_size=100000000,
                        columns={{user_id:'VARCHAR', name:'VARCHAR', yelping_since:'TIMESTAMP'}}) u
-        WHERE u.user_id IN (SELECT DISTINCT user_id FROM review_text)
+        JOIN (SELECT user_id, min(date) AS first_review FROM review_text GROUP BY user_id) f USING (user_id)
         ORDER BY u.user_id
     """).df()
     users.to_parquet(TABLES["users"], index=False)

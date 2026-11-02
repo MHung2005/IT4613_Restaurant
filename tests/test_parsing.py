@@ -1,4 +1,20 @@
-from recsys.data.parsing import is_open_at, parse_attributes, parse_hours, parse_interval, parse_literal
+from recsys.data.parsing import (
+    is_open_at,
+    parse_attributes,
+    parse_hours,
+    parse_interval,
+    parse_literal,
+    state_from_zip,
+)
+
+
+def test_state_from_zip():
+    assert state_from_zip("08054") == "NJ"  # Mount Laurel, listed as NV in the raw data
+    assert state_from_zip("19103") == "PA"
+    assert state_from_zip("19801") == "DE"
+    assert state_from_zip("10001") is None  # outside the metro's states
+    assert state_from_zip("") is None
+    assert state_from_zip(None) is None
 
 
 def test_parse_literal_variants():

@@ -1,4 +1,4 @@
-"""Parsers for the stringly-typed Yelp ``attributes`` and ``hours`` fields (see D7, D8).
+"""Parsers for the stringly-typed Yelp ``attributes`` and ``hours`` fields (see D7, D8), and ZIP -> state.
 
 Raw attribute values mix several encodings: ``"True"``, ``"u'free'"``, ``"'free'"``, ``"None"``,
 ``"2"`` and Python dict literals such as ``"{'romantic': False, 'casual': True}"``.
@@ -146,3 +146,19 @@ def is_open_at(intervals: list | None, weekday: int, minute: int) -> bool | None
     if today is None:
         return None
     return bool(today) and today[0] <= minute < today[1]
+
+
+# --------------------------------------------------------------------------- location
+
+ZIP3_STATES = ((70, 89, "NJ"), (150, 196, "PA"), (197, 199, "DE"))  # USPS ZIP prefixes of the metro's states
+
+
+def state_from_zip(postal_code: str | None) -> str | None:
+    """State implied by a ZIP code (``"08054"`` -> ``"NJ"``); None when malformed or outside PA/NJ/DE.
+
+    The raw ``state`` field has typos (a Mount Laurel, NJ restaurant is listed as NV), the ZIP code does not.
+    """
+    if not isinstance(postal_code, str) or len(postal_code) != 5 or not postal_code.isdigit():
+        return None
+    z3 = int(postal_code[:3])
+    return next((s for lo, hi, s in ZIP3_STATES if lo <= z3 <= hi), None)
