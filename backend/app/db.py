@@ -81,6 +81,13 @@ def ratings(con: sqlite3.Connection, account_id: int) -> list[tuple[str, float]]
     return [(r["business_id"], float(r["stars"])) for r in rows]
 
 
+def ratings_timed(con: sqlite3.Connection, account_id: int) -> list[tuple[str, float, str]]:
+    """Like :func:`ratings` plus the time each rating was last given (ISO, UTC)."""
+    rows = con.execute("SELECT business_id, stars, created_at FROM account_ratings WHERE account_id = ? "
+                       "ORDER BY created_at", (account_id,)).fetchall()
+    return [(r["business_id"], float(r["stars"]), r["created_at"]) for r in rows]
+
+
 def set_rating(con: sqlite3.Connection, account_id: int, business_id: str, stars: float | None) -> None:
     if stars is None:
         con.execute("DELETE FROM account_ratings WHERE account_id = ? AND business_id = ?", (account_id, business_id))

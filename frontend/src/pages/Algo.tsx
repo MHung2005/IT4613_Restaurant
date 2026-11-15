@@ -4,7 +4,7 @@ import { api, type AlgoKey, type Recommendation } from "../api";
 import { ContextSentence, Empty, RestaurantList, Spinner } from "../components";
 import { useApp } from "../state";
 
-/** One of the three history-based algorithms: CF basic (Item-kNN), CF advanced (ALS) or content-based. */
+/** One of the four history-based algorithms: CF basic (Item-kNN), CF advanced (ALS), content-based or ST-HFT. */
 export default function Algo({ algo }: { algo: AlgoKey }) {
   const { meta, place, user } = useApp();
   const [res, setRes] = useState<Recommendation | null>(null);

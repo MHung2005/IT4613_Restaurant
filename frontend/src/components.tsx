@@ -94,6 +94,12 @@ export function OpenBadge({ open }: { open: boolean | null }) {
   );
 }
 
+const AREA_FIT_STYLE = {
+  high: "bg-hit-soft text-hit",
+  mid: "bg-gold-soft text-gold",
+  low: "bg-line text-muted",
+} as const;
+
 export function RestaurantItem({
   r, rank, active, onHover, showRating = true,
 }: {
@@ -123,6 +129,23 @@ export function RestaurantItem({
           <span className="text-line">|</span> {r.distance_km.toFixed(1)} km <span className="text-line">|</span>{" "}
           <OpenBadge open={r.open_now} />
         </div>
+        {(r.topics?.length || r.area_fit) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {r.topics?.map((t) => (
+              <span key={t} className="rounded-full bg-azure-soft px-2 py-0.5 text-xs font-semibold text-azure-deep">#{t}</span>
+            ))}
+            {r.area_fit && (
+              <span
+                title={`Mật độ KDE ${r.area_fit.value} · cách quán bạn thích gần nhất ${r.area_fit.km_to_usual} km`}
+                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                  AREA_FIT_STYLE[r.area_fit.level]
+                }`}
+              >
+                {r.area_fit.label}
+              </span>
+            )}
+          </div>
+        )}
         {r.reasons.length > 0 && (
           <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-azure-deep">
             {r.reasons.map((x) => (
@@ -244,6 +267,7 @@ export const NAV: { to: string; label: string; short: string }[] = [
   { to: "/cf-basic", label: "Lọc cộng tác cơ bản", short: "CF cơ bản" },
   { to: "/cf-advanced", label: "Lọc cộng tác nâng cao", short: "CF nâng cao" },
   { to: "/content", label: "Dựa trên nội dung", short: "Nội dung" },
+  { to: "/st-hft", label: "HFT Không-Thời Gian (Đề xuất)", short: "ST-HFT" },
   { to: "/knowledge", label: "Dựa trên tri thức", short: "Tri thức" },
 ];
 

@@ -57,11 +57,13 @@ def main() -> None:
 
     models["ALS"].U = None  # recomputed by fold-in on demand
     models["Content"].index, models["Content"].V = None, None  # stored once in content.pkl
+    models["STHFT"].compact()  # ST-HFT keeps V, b_i, Psi, topic words and the (x, y) km plane of the items
     for m in models.values():
         m.split = None
     with open(OUT / "split.pkl", "wb") as fh:
-        pickle.dump({"users": split.users, "items": split.items, "X": split.X, "item_lat": split.item_lat,
-                     "item_lon": split.item_lon, "fit_end": split.fit_end, "target_end": split.target_end,
+        pickle.dump({"users": split.users, "items": split.items, "X": split.X, "T": split.T,
+                     "item_lat": split.item_lat, "item_lon": split.item_lon,
+                     "fit_end": split.fit_end, "target_end": split.target_end,
                      "target": split.target[["user_id", "business_id", "stars", "date", "uidx", "iidx"]]}, fh)
     with open(OUT / "models.pkl", "wb") as fh:
         pickle.dump(models, fh)

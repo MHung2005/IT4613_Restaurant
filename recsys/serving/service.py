@@ -5,6 +5,8 @@ Loads the artifacts written by :mod:`recsys.serving.build` and serves the four a
 * ``cf_basic``    basic collaborative filtering (item-based kNN)
 * ``cf_advanced`` advanced collaborative filtering (ALS matrix factorisation)
 * ``content``     content-based (categories, attributes, review/tip text)
+* ``st_hft``      spatio-temporal HFT: review-text topics + time-decay + personalised 2D KDE
+                  (:mod:`recsys.models.st_hft`)
 * knowledge-based search with constraint relaxation and critiquing (:meth:`RecService.search`)
 
 The history-based algorithms score a history row (``score_history``): the Yelp history of a sample user,
@@ -16,19 +18,20 @@ from __future__ import annotations
 import json
 import pickle
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from recsys.config import ARTIFACTS, CITY_CENTER, LIKE_THRESHOLD, LOCAL_TZ, TABLES
+from recsys.config import ARTIFACTS, CITY_CENTER, LIKE_THRESHOLD, LOCAL_TZ, ST_HFT, TABLES
 from recsys.data.dataset import Split
 from recsys.data.parsing import is_open_at
 from recsys.models.base import haversine_km
 from recsys.models.content import DEFAULT_WEIGHTS
 from recsys.models.kb import Constraint, Context, KnowledgeBase
+from recsys.models.st_hft import day_of
 
 ART = ARTIFACTS / "serving"
 
@@ -52,7 +55,19 @@ ALGORITHMS = {
                        "bạn là tổng có trọng số (số sao − 2,5) vector của các quán bạn đã đánh giá; quán được xếp "
                        "theo độ tương đồng cosine với hồ sơ.",
     },
+    "st_hft": {
+        "model": "STHFT", "title": "HFT Không-Thời Gian (Đề xuất)",
+        "method": "HFT (nhân tố ẩn gắn với chủ đề review) + trọng số suy giảm theo thời gian + KDE 2D theo vị trí",
+        "description": "Chủ đề của mỗi quán được học đồng thời từ số sao và từ nội dung review/tip, nên mỗi quán có "
+                       "từ khoá chủ đề để giải thích gợi ý. Đánh giá gần đây được tin cậy hơn (nửa đời "
+                       f"{ST_HFT['half_life_days']:.0f} ngày). Điểm cuối cùng trộn điểm dự đoán với mật độ không gian "
+                       "quanh các khu bạn hay ăn (có thể nhiều trung tâm).",
+    },
 }
+
+# (min KDE density, level, label): the frontend colours the badge by ``level``
+AREA_FIT_LEVELS = ((0.5, "high", "Rất quen khu vực này"), (0.15, "mid", "Gần khu vực quen thuộc"),
+                   (0.0, "low", "Xa khu vực quen thuộc"))
 
 
 @dataclass
@@ -66,12 +81,23 @@ class Request:
         return Context(self.lat, self.lon, t.weekday(), t.hour * 60 + t.minute)
 
 
+def _iso_to_days(created_at: str | None) -> float:
+    """Days since 1970-01-01 of an ISO timestamp (naive = UTC); NaN when missing or malformed."""
+    try:
+        t = datetime.fromisoformat(created_at)
+    except (TypeError, ValueError):
+        return float("nan")
+    t = t.replace(tzinfo=UTC) if t.tzinfo is None else t
+    return t.timestamp() / 86400.0
+
+
 class RecService:
     def __init__(self, art_dir=ART):
         with open(art_dir / "split.pkl", "rb") as fh:
             s = pickle.load(fh)
         self.split = Split(fit_end=s["fit_end"], target_end=s["target_end"], target=s["target"], users=s["users"],
-                           items=s["items"], X=s["X"], item_lat=s["item_lat"], item_lon=s["item_lon"])
+                           items=s["items"], X=s["X"], item_lat=s["item_lat"], item_lon=s["item_lon"],
+                           T=s.get("T"))
         with open(art_dir / "models.pkl", "rb") as fh:
             self.models = pickle.load(fh)
         for m in self.models.values():
@@ -120,6 +146,35 @@ class RecService:
                 row[j] = stars
         return sp.csr_matrix(row)
 
+    def history_timed(self, ratings: list[tuple[str, float, str | None]], yelp_user_id: str | None = None
+                      ) -> tuple[sp.csr_matrix, sp.csr_matrix, float | None]:
+        """Like :meth:`history` plus the review day of every entry and the reference day ``t_ref`` for the decay.
+
+        Days are counted since 1970. Web ratings carry ``created_at`` (ISO), the Yelp history uses the review dates
+        of the split; the two matrices have the same pattern. For an account with a Yelp history the day of every
+        web rating is capped at the split's ``fit_end`` and ``t_ref = fit_end``: otherwise one rating given today
+        would make the whole Yelp history (before the cutoff) look years old. Without Yelp history the real times
+        are kept and ``t_ref`` is None (the newest rating)."""
+        stars = np.zeros(self.split.n_items, dtype=np.float32)
+        days = np.full(self.split.n_items, np.nan, dtype=np.float32)
+        u = self.yelp_uidx(yelp_user_id)
+        if u is not None:
+            r = self.split.X[u]
+            stars[r.indices] = r.data
+            if self.split.T is not None:
+                days[r.indices] = self.split.T[u].data
+        t_ref = day_of(self.split.fit_end) if u is not None else None
+        for bid, st, created_at in ratings:
+            j = self.upos.get_indexer([bid])[0]
+            if j >= 0:
+                day = _iso_to_days(created_at)
+                stars[j], days[j] = st, (min(day, t_ref) if t_ref is not None else day)
+        nz = np.flatnonzero(stars)
+        shape = (1, self.split.n_items)
+        rows = np.zeros(len(nz), dtype=int)
+        return (sp.csr_matrix((stars[nz], (rows, nz)), shape=shape),
+                sp.csr_matrix((days[nz], (rows, nz)), shape=shape), t_ref)
+
     def card(self, rrow: int, req: Request, score: float | None = None, reasons: list[str] | None = None) -> dict:
         r = self.rest.iloc[rrow]
         ctx = req.context()
@@ -162,12 +217,18 @@ class RecService:
 
     # ------------------------------------------------------------------ history-based algorithms
     def recommend(self, algo: str, H: sp.csr_matrix, req: Request, k: int = 20, max_km: float | None = None,
-                  yelp_user_id: str | None = None) -> dict:
+                  yelp_user_id: str | None = None, T: sp.csr_matrix | None = None,
+                  t_ref: float | None = None) -> dict:
         info = ALGORITHMS[algo]
         out = {"algorithm": algo, **info, "n_history": int(H.nnz), "items": []}
         if H.nnz == 0:
             return out
-        scores = self.models[info["model"]].score_history(H)[0]
+        extra = None
+        if algo == "st_hft":
+            scores, stars, dens, _ = self.models[info["model"]].score_parts(H, T, t_ref)
+            scores, extra = scores[0], (stars[0], dens[0])
+        else:
+            scores = self.models[info["model"]].score_history(H)[0]
         mask = self.rest.is_open.to_numpy()[self.item_rest_row].copy()
         mask[H.indices] = False
         if max_km:
@@ -176,12 +237,33 @@ class RecService:
         top = cand[np.argsort(-scores[cand])[:k]]
         liked, visited = self._future(yelp_user_id, H)
         for j in top:
-            c = self.card(self.item_rest_row[j], req, scores[j], self._reasons(algo, int(j), H))
+            if extra is None:
+                c = self.card(self.item_rest_row[j], req, scores[j], self._reasons(algo, int(j), H))
+            else:
+                c = self._st_hft_card(int(j), req, scores[j], extra[0][j], extra[1][j], H)
             c["hit"] = "liked" if j in liked else "visited" if j in visited else None
             out["items"].append(c)
         out["hits"] = sum(1 for c in out["items"] if c["hit"] == "liked")
         out["n_future_likes"] = len(liked)
         return out
+
+    def _st_hft_card(self, j: int, req: Request, score: float, pred_stars: float, density: float,
+                     H: sp.csr_matrix) -> dict:
+        """Card of an ST-HFT recommendation: topic keywords, area fit (KDE) and distance to the user's usual area."""
+        m = self.models["STHFT"]
+        topic = m.get_item_topics(j)
+        liked = H.indices[H.data >= LIKE_THRESHOLD]
+        if not len(liked):
+            liked = H.indices
+        km = float(np.sqrt(((m.xy[liked] - m.xy[j]) ** 2).sum(1)).min())
+        _, level, label = next(lv for lv in AREA_FIT_LEVELS if density >= lv[0])
+        reasons = ["Chủ đề: " + ", ".join(topic["words"]),
+                   f"Cách quán bạn đã thích gần nhất {km:.1f} km · dự đoán {np.clip(pred_stars, 1, 5):.1f}★"]
+        c = self.card(self.item_rest_row[j], req, score, reasons)
+        c["topics"] = topic["words"]
+        c["area_fit"] = {"value": round(float(density), 3), "level": level, "label": label,
+                         "km_to_usual": round(km, 2)}
+        return c
 
     def _future(self, yelp_user_id: str | None, H: sp.csr_matrix) -> tuple[set[int], set[int]]:
         """Restaurants a Yelp user reviewed after the cutoff (liked = >= 4 stars), excluding their history."""

@@ -34,6 +34,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/cf-basic" element={guarded(<Algo key="cf_basic" algo="cf_basic" />)} />
             <Route path="/cf-advanced" element={guarded(<Algo key="cf_advanced" algo="cf_advanced" />)} />
             <Route path="/content" element={guarded(<Algo key="content" algo="content" />)} />
+            <Route path="/st-hft" element={guarded(<Algo key="st_hft" algo="st_hft" />)} />
             <Route path="/knowledge" element={guarded(<Knowledge />)} />
             <Route path="/profile" element={guarded(<Profile />)} />
             <Route path="/r/:id" element={guarded(<Restaurant />)} />

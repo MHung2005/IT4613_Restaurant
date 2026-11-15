@@ -43,6 +43,7 @@ class Split:
     X: sp.csr_matrix  # stars, n_users x n_items (latest fit-period review per pair)
     item_lat: np.ndarray
     item_lon: np.ndarray
+    T: sp.csr_matrix | None = None  # day (since 1970-01-01) of each review in X; same sparsity pattern as X
     _bin: sp.csr_matrix | None = field(default=None, repr=False)
 
     @property
@@ -80,9 +81,10 @@ def make_split(fit_end: str = CUTOFF, target_end: str = TEST_END) -> Split:
     fit = fit[fit.business_id.isin(items)]
     users = np.sort(fit.user_id.unique())
     item_index, user_index = pd.Index(items), pd.Index(users)
-    X = sp.csr_matrix((fit.stars.to_numpy(np.float32),
-                       (user_index.get_indexer(fit.user_id), item_index.get_indexer(fit.business_id))),
-                      shape=(len(users), len(items)))
+    coords = (user_index.get_indexer(fit.user_id), item_index.get_indexer(fit.business_id))
+    X = sp.csr_matrix((fit.stars.to_numpy(np.float32), coords), shape=(len(users), len(items)))
+    days = (fit.date - pd.Timestamp("1970-01-01")).dt.total_seconds().to_numpy() / 86400.0
+    T = sp.csr_matrix((days.astype(np.float32), coords), shape=X.shape)  # same coords -> same pattern as X
 
     tgt = rv[(rv.date >= t0) & (rv.date < t1)]
     tgt = tgt.sort_values(["date", "review_id"]).drop_duplicates(["user_id", "business_id"], keep="first")
@@ -90,5 +92,5 @@ def make_split(fit_end: str = CUTOFF, target_end: str = TEST_END) -> Split:
     tgt = tgt.reset_index(drop=True)
 
     rest = load_restaurants().set_index("business_id").loc[items]
-    return Split(fit_end=t0, target_end=t1, target=tgt, users=users, items=items, X=X,
+    return Split(fit_end=t0, target_end=t1, target=tgt, users=users, items=items, X=X, T=T,
                  item_lat=rest.latitude.to_numpy(), item_lon=rest.longitude.to_numpy())

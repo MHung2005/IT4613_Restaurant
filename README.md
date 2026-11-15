@@ -1,13 +1,14 @@
 # Ăn gì ở Philly — Hệ gợi ý nhà hàng trên Yelp Open Dataset
 
 Đồ án môn **Hệ gợi ý (IT4613)**, SOICT – HUST. Website gợi ý nhà hàng tại vùng đô thị Philadelphia với
-4 thuật toán, chọn qua thanh điều hướng:
+5 thuật toán (4 thuật toán gốc + ST-HFT đề xuất), chọn qua thanh điều hướng:
 
 | Tab | Thuật toán | Cài đặt |
 |---|---|---|
 | Lọc cộng tác cơ bản | Item-based kNN (cosine + shrinkage, top-k láng giềng) | `recsys/models/knn.py` |
 | Lọc cộng tác nâng cao | Phân rã ma trận ALS trên phản hồi ẩn, fold-in cho người dùng mới | `recsys/models/mf.py` |
 | Dựa trên nội dung | TF-IDF trên review + tip (bảng `item_context`), hồ sơ người dùng có trọng số | `recsys/models/content.py` |
+| HFT Không-Thời Gian (đề xuất) | HFT item-topics (nhân tố ẩn gắn với chủ đề review) + Time-Decay + KDE 2D theo vị trí; fold-in dạng đóng | `recsys/models/st_hft.py` |
 | Dựa trên tri thức | Lọc ràng buộc, xếp hạng MAUT, nới lỏng tối thiểu, critiquing | `recsys/models/kb.py` |
 
 Chỉ khách hàng đã **đăng ký và đăng nhập** mới xem được gợi ý. Form đăng ký gồm 3 bước và là dữ liệu đầu vào

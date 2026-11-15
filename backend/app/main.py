@@ -245,6 +245,11 @@ def history(db: sqlite3.Connection, account: dict):
     return svc().history(appdb.ratings(db, account["id"]), account["yelp_user_id"])
 
 
+def history_timed(db: sqlite3.Connection, account: dict):
+    """Same history with the review times (web ratings: ``created_at``; Yelp history: review dates)."""
+    return svc().history_timed(appdb.ratings_timed(db, account["id"]), account["yelp_user_id"])  # (H, T, t_ref)
+
+
 @app.get("/api/me/history")
 def my_history(lat: float = CITY_CENTER[0], lon: float = CITY_CENTER[1], account: dict = Depends(current_account),
                db: sqlite3.Connection = Depends(get_db)):
@@ -267,9 +272,15 @@ def recommend(algo: str, body: RecommendIn, account: dict = Depends(current_acco
               db: sqlite3.Connection = Depends(get_db)):
     if algo not in ALGORITHMS:
         raise HTTPException(404, f"Thuật toán không tồn tại: {algo}")
+    if ALGORITHMS[algo]["model"] not in svc().models:
+        raise HTTPException(503, f"Mô hình {algo} chưa có trong artifacts; chạy lại recsys.serving.build")
     t0 = time.time()
-    H = history(db, account)
-    out = svc().recommend(algo, H, Request(body.lat, body.lon), body.k, body.max_km, account["yelp_user_id"])
+    if algo == "st_hft":
+        H, T, t_ref = history_timed(db, account)  # fold-in with time-decay needs the time of every rating
+    else:
+        H, T, t_ref = history(db, account), None, None
+    out = svc().recommend(algo, H, Request(body.lat, body.lon), body.k, body.max_km, account["yelp_user_id"], T,
+                          t_ref)
     return out | {"ms": round(1000 * (time.time() - t0))}
 
 

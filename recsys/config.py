@@ -29,3 +29,12 @@ SEED = 42
 # ``item_context`` (review/tip text) only uses data before CUTOFF, so the content model never sees the future.
 CUTOFF = "2019-07-01"
 TEST_END = "2020-01-01"
+
+# Spatio-temporal HFT (recsys/models/st_hft.py): HFT item-topics + time-decay + personalised 2D KDE
+ST_HFT = {
+    "K": 16,  # topics = latent factors
+    "half_life_days": 365.0,  # H of the time-decay weight exp(-ln2/H * dt)
+    "lambda_text": 0.1,  # weight of the review-text log-likelihood
+    "kde_bandwidth_km": 1.5,  # h of the Gaussian kernel
+    "beta_geo": 0.25,  # weight of the (z-scored) log KDE density in the final score
+}
