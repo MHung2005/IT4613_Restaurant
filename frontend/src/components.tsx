@@ -268,6 +268,8 @@ export const NAV: { to: string; label: string; short: string }[] = [
   { to: "/cf-advanced", label: "Lọc cộng tác nâng cao", short: "CF nâng cao" },
   { to: "/content", label: "Dựa trên nội dung", short: "Nội dung" },
   { to: "/st-hft", label: "HFT Không-Thời Gian (Đề xuất)", short: "ST-HFT" },
+  { to: "/st-als", label: "ALS Không-Thời Gian (Đề xuất)", short: "ST-ALS" },
+  { to: "/st-lightgcn", label: "LightGCN Không-Thời Gian (Đề xuất)", short: "ST-LightGCN" },
   { to: "/knowledge", label: "Dựa trên tri thức", short: "Tri thức" },
 ];
 

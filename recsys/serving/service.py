@@ -7,6 +7,9 @@ Loads the artifacts written by :mod:`recsys.serving.build` and serves the four a
 * ``content``     content-based (categories, attributes, review/tip text)
 * ``st_hft``      spatio-temporal HFT: review-text topics + time-decay + personalised 2D KDE
                   (:mod:`recsys.models.st_hft`)
+* ``st_als``      spatio-temporal ALS: recency-weighted ALS fold-in + the same 2D KDE (:mod:`recsys.models.st_als`)
+* ``st_lightgcn`` spatio-temporal LightGCN: graph item embeddings, recency-weighted fold-in + 2D KDE
+                  (:mod:`recsys.models.st_lightgcn`)
 * knowledge-based search with constraint relaxation and critiquing (:meth:`RecService.search`)
 
 The history-based algorithms score a history row (``score_history``): the Yelp history of a sample user,
@@ -25,13 +28,13 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from recsys.config import ARTIFACTS, CITY_CENTER, LIKE_THRESHOLD, LOCAL_TZ, ST_HFT, TABLES
+from recsys.config import ARTIFACTS, CITY_CENTER, LIKE_THRESHOLD, LOCAL_TZ, ST_ALS, ST_HFT, ST_LIGHTGCN, TABLES
 from recsys.data.dataset import Split
 from recsys.data.parsing import is_open_at
 from recsys.models.base import haversine_km
 from recsys.models.content import DEFAULT_WEIGHTS
 from recsys.models.kb import Constraint, Context, KnowledgeBase
-from recsys.models.st_hft import day_of
+from recsys.models.st_hft import KDE_EPS, day_of
 
 ART = ARTIFACTS / "serving"
 
@@ -56,12 +59,29 @@ ALGORITHMS = {
                        "theo độ tương đồng cosine với hồ sơ.",
     },
     "st_hft": {
-        "model": "STHFT", "title": "HFT Không-Thời Gian (Đề xuất)",
+        "model": "STHFT", "timed": True, "title": "HFT Không-Thời Gian (Đề xuất)",
         "method": "HFT (nhân tố ẩn gắn với chủ đề review) + trọng số suy giảm theo thời gian + KDE 2D theo vị trí",
         "description": "Chủ đề của mỗi quán được học đồng thời từ số sao và từ nội dung review/tip, nên mỗi quán có "
                        "từ khoá chủ đề để giải thích gợi ý. Đánh giá gần đây được tin cậy hơn (nửa đời "
                        f"{ST_HFT['half_life_days']:.0f} ngày). Điểm cuối cùng trộn điểm dự đoán với mật độ không gian "
                        "quanh các khu bạn hay ăn (có thể nhiều trung tâm).",
+    },
+    "st_als": {
+        "model": "STALS", "timed": True, "title": "ALS Không-Thời Gian (Đề xuất)",
+        "method": "ALS trên phản hồi ẩn với độ tin cậy suy giảm theo thời gian + KDE 2D theo vị trí",
+        "description": "Dùng lại vector nhân tố ẩn của quán trong ALS, nhưng khi tính vector của bạn thì đánh giá gần "
+                       f"đây được tin cậy hơn (nửa đời {ST_ALS['half_life_days']:.0f} ngày). Điểm cuối cùng cộng "
+                       "mật độ không gian quanh các khu bạn hay ăn (có thể nhiều trung tâm), nên quán giống gu của "
+                       "bạn và nằm gần nơi bạn hay đến được ưu tiên.",
+    },
+    "st_lightgcn": {
+        "model": "STLightGCN", "timed": True, "title": "LightGCN Không-Thời Gian (Đề xuất)",
+        "method": "LightGCN (lan truyền nhiều bước trên đồ thị người dùng – quán) + trọng số thời gian + KDE 2D",
+        "description": "Quán được biểu diễn bằng vector học từ đồ thị người dùng – quán qua nhiều bước lan truyền, nên "
+                       "hai quán có chung nhiều người ghé (kể cả gián tiếp) sẽ gần nhau. Vector của bạn là trung bình "
+                       "có trọng số các quán bạn thích, quán gần đây nặng hơn (nửa đời "
+                       f"{ST_LIGHTGCN['half_life_days']:.0f} ngày). Điểm cuối cùng cộng mật độ không gian quanh các "
+                       "khu bạn hay ăn.",
     },
 }
 
@@ -105,6 +125,8 @@ class RecService:
         with open(art_dir / "content.pkl", "rb") as fh:
             self.content = pickle.load(fh)
         self.models["Content"].attach(self.content)
+        if "STALS" in self.models:  # artifacts built before ST-ALS lack it; share the item factors of the ALS
+            self.models["STALS"].attach(self.models["ALS"])
         self.meta = json.loads((art_dir / "meta.json").read_text())
         self.personas = pd.read_parquet(art_dir / "personas.parquet")
 
@@ -122,6 +144,9 @@ class RecService:
         self.kb = KnowledgeBase(self.rest, popularity=pop)
         V = self.models["ALS"].V
         self.als_unit = V / (np.linalg.norm(V, axis=1, keepdims=True) + 1e-9)
+        if "STLightGCN" in self.models:  # artifacts built before ST-LightGCN lack it
+            E = self.models["STLightGCN"].item_embeddings
+            self.lgcn_unit = E / (np.linalg.norm(E, axis=1, keepdims=True) + 1e-9)
 
     # ------------------------------------------------------------------ helpers
     def has_restaurant(self, business_id: str) -> bool:
@@ -223,24 +248,33 @@ class RecService:
         out = {"algorithm": algo, **info, "n_history": int(H.nnz), "items": []}
         if H.nnz == 0:
             return out
+        model = self.models[info["model"]]
         extra = None
         if algo == "st_hft":
-            scores, stars, dens, _ = self.models[info["model"]].score_parts(H, T, t_ref)
+            scores, stars, dens, _ = model.score_parts(H, T, t_ref)
             scores, extra = scores[0], (stars[0], dens[0])
+        elif info.get("timed"):  # ST-ALS / ST-LightGCN: preference + log KDE, fused here
+            pref, log_kde = model.score_parts(H, T, t_ref)
+            scores = model.fuse(pref, log_kde, H)[0]
+            extra = np.clip(np.exp(log_kde[0]) - KDE_EPS, 0.0, None)  # back to the KDE density
         else:
-            scores = self.models[info["model"]].score_history(H)[0]
+            scores = model.score_history(H)[0]
         mask = self.rest.is_open.to_numpy()[self.item_rest_row].copy()
         mask[H.indices] = False
         if max_km:
             mask &= haversine_km(req.lat, req.lon, self.split.item_lat, self.split.item_lon) <= max_km
         cand = np.where(mask)[0]
-        top = cand[np.argsort(-scores[cand])[:k]]
+        top = cand[np.argsort(-scores[cand], kind="stable")[:k]]  # ties: lower index first (deterministic)
         liked, visited = self._future(yelp_user_id, H)
         for j in top:
-            if extra is None:
-                c = self.card(self.item_rest_row[j], req, scores[j], self._reasons(algo, int(j), H))
-            else:
+            if algo == "st_hft":
                 c = self._st_hft_card(int(j), req, scores[j], extra[0][j], extra[1][j], H)
+            elif algo == "st_als":
+                c = self._st_als_card(int(j), req, scores[j], extra[j], H)
+            elif algo == "st_lightgcn":
+                c = self._st_lightgcn_card(int(j), req, scores[j], extra[j], H)
+            else:
+                c = self.card(self.item_rest_row[j], req, scores[j], self._reasons(algo, int(j), H))
             c["hit"] = "liked" if j in liked else "visited" if j in visited else None
             out["items"].append(c)
         out["hits"] = sum(1 for c in out["items"] if c["hit"] == "liked")
@@ -252,18 +286,49 @@ class RecService:
         """Card of an ST-HFT recommendation: topic keywords, area fit (KDE) and distance to the user's usual area."""
         m = self.models["STHFT"]
         topic = m.get_item_topics(j)
-        liked = H.indices[H.data >= LIKE_THRESHOLD]
-        if not len(liked):
-            liked = H.indices
-        km = float(np.sqrt(((m.xy[liked] - m.xy[j]) ** 2).sum(1)).min())
-        _, level, label = next(lv for lv in AREA_FIT_LEVELS if density >= lv[0])
+        area = self._area_fit(m.xy, j, density, H)
         reasons = ["Chủ đề: " + ", ".join(topic["words"]),
-                   f"Cách quán bạn đã thích gần nhất {km:.1f} km · dự đoán {np.clip(pred_stars, 1, 5):.1f}★"]
+                   f"Cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km · "
+                   f"dự đoán {np.clip(pred_stars, 1, 5):.1f}★"]
         c = self.card(self.item_rest_row[j], req, score, reasons)
         c["topics"] = topic["words"]
-        c["area_fit"] = {"value": round(float(density), 3), "level": level, "label": label,
-                         "km_to_usual": round(km, 2)}
+        c["area_fit"] = area
         return c
+
+    def _st_als_card(self, j: int, req: Request, score: float, density: float, H: sp.csr_matrix) -> dict:
+        """Card of an ST-ALS recommendation: ALS latent-space cue and spatial context (no review topics)."""
+        area = self._area_fit(self.models["STALS"].xy, j, density, H)
+        reasons = self._reasons("cf_advanced", j, H)
+        reasons.append(f"{area['label']}: cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km")
+        c = self.card(self.item_rest_row[j], req, score, reasons)
+        c["area_fit"] = area
+        return c
+
+    def _st_lightgcn_card(self, j: int, req: Request, score: float, density: float, H: sp.csr_matrix) -> dict:
+        """Card of an ST-LightGCN recommendation: graph-embedding similarity cue and spatial context."""
+        area = self._area_fit(self.models["STLightGCN"].xy, j, density, H)
+        liked = self._liked(H)
+        sims = self.lgcn_unit[liked] @ self.lgcn_unit[j]
+        o = int(np.argmax(sims))
+        reasons = [f"Cùng cụm trên đồ thị người dùng – quán (LightGCN) với {self._name(liked[o])} (cos {sims[o]:.2f})",
+                   f"{area['label']}: cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km"]
+        c = self.card(self.item_rest_row[j], req, score, reasons)
+        c["area_fit"] = area
+        return c
+
+    @staticmethod
+    def _liked(H: sp.csr_matrix) -> np.ndarray:
+        """CF columns of the restaurants the user liked (all rated ones when there is none)."""
+        liked = H.indices[H.data >= LIKE_THRESHOLD]
+        return liked if len(liked) else H.indices
+
+    @staticmethod
+    def _area_fit(xy: np.ndarray, j: int, density: float, H: sp.csr_matrix) -> dict:
+        """KDE density of item ``j``, its level/label and the distance to the nearest restaurant the user liked."""
+        liked = RecService._liked(H)
+        km = float(np.sqrt(((xy[liked] - xy[j]) ** 2).sum(1)).min())
+        _, level, label = next(lv for lv in AREA_FIT_LEVELS if density >= lv[0])
+        return {"value": round(float(density), 3), "level": level, "label": label, "km_to_usual": round(km, 2)}
 
     def _future(self, yelp_user_id: str | None, H: sp.csr_matrix) -> tuple[set[int], set[int]]:
         """Restaurants a Yelp user reviewed after the cutoff (liked = >= 4 stars), excluding their history."""

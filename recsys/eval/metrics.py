@@ -63,3 +63,22 @@ def intra_list_diversity(topk: np.ndarray, item_vecs: np.ndarray) -> np.ndarray:
 def rmse_mae(pred: np.ndarray, true: np.ndarray) -> tuple[float, float]:
     err = np.asarray(pred, dtype=np.float64) - np.asarray(true, dtype=np.float64)
     return float(np.sqrt(np.mean(err**2))), float(np.mean(np.abs(err)))
+
+
+def paired_bootstrap(a: np.ndarray, b: np.ndarray, n_boot: int = 1000, seed: int = 42, chunk: int = 100) -> dict:
+    """Paired bootstrap of the mean difference ``a - b`` (per-user metric values of two models, same users).
+
+    Resamples the users with replacement ``n_boot`` times. Returns the observed ``delta``, the percentile 95%
+    interval (``ci_low``, ``ci_high``) and the two-sided ``p``: twice the smaller tail mass of the bootstrap
+    distribution around 0, with a +1 correction so it is never exactly 0 (``p >= 2 / (n_boot + 1)``), capped at 1."""
+    a, b = np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64)
+    if a.shape != b.shape or a.ndim != 1 or len(a) == 0:
+        raise ValueError("a and b must be 1-D arrays of the same non-zero length (one value per user)")
+    d = a - b
+    rng = np.random.default_rng(seed)
+    means = np.concatenate([d[rng.integers(0, len(d), (min(chunk, n_boot - s), len(d)))].mean(1)
+                            for s in range(0, n_boot, chunk)])
+    lo, hi = np.percentile(means, [2.5, 97.5])
+    tail = min((means <= 0).sum(), (means >= 0).sum())
+    return {"delta": float(d.mean()), "ci_low": float(lo), "ci_high": float(hi),
+            "p": float(min(1.0, 2 * (tail + 1) / (n_boot + 1)))}

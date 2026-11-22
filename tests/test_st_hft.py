@@ -172,3 +172,44 @@ def test_web_rating_does_not_age_yelp_history(model):
     # a guest without Yelp history keeps real times and no fixed reference
     _, _, ref_guest = svc.history_timed(web, None)
     assert ref_guest is None
+
+
+def test_hft_gradient_matches_finite_differences():
+    from types import SimpleNamespace
+
+    from recsys.models.st_hft import hft_loss_grad
+
+    rng = np.random.default_rng(5)
+    nu, ni, K = 6, 5, 3
+    X = sp.csr_matrix((rng.random((nu, ni)) < 0.6) * rng.integers(1, 6, (nu, ni)).astype(np.float64))
+    rows = np.repeat(np.arange(nu), np.diff(X.indptr))
+    N = rng.integers(0, 6, (ni, K)).astype(np.float64)
+    d = SimpleNamespace(nu=nu, ni=ni, K=K, rows=rows, cols=X.indices, r=X.data, c=1 + rng.random(X.nnz) * 5,
+                        indices=X.indices, indptr=X.indptr, mu=X.data.mean(), reg=0.7, lam=0.3, N=N, n_i=N.sum(1))
+    w = np.concatenate([rng.normal(0, 0.3, nu * K), rng.normal(0, 0.8, ni * K), rng.normal(0, 0.2, nu),
+                        rng.normal(0, 0.2, ni), [np.log(1.7)]])
+    _, grad = hft_loss_grad(w, d)
+    for i in [0, 4, nu * K + 1, nu * K + 7, nu * K + ni * K + 2, nu * K + ni * K + nu + 1, len(w) - 1]:
+        e = np.zeros_like(w)
+        e[i] = 1e-6
+        num = (hft_loss_grad(w + e, d)[0] - hft_loss_grad(w - e, d)[0]) / 2e-6
+        np.testing.assert_allclose(num, grad[i], rtol=1e-5, atol=1e-5)
+
+
+def test_hft_is_not_degenerate(model):
+    """theta is peaked, kappa stays away from its lower bound and the factors change the predictions."""
+    from recsys.models.st_hft import KAPPA_RANGE
+
+    K = model.theta.shape[1]
+    assert model.theta.max(1).mean() > 1.5 / K
+    assert model.kappa > 1.5 * KAPPA_RANGE[0]
+    assert len(model.fit_log) == 3 and all(r["mean_max_theta"] > 1.5 / K for r in model.fit_log)
+    assert all("nfev" in r for r in model.fit_log)
+    assert model.lda_seconds is not None and "lda_seconds" in model.fit_log[0]
+    H = sp.csr_matrix(np.array([[5 if i in (0, 1, 2) else 0 for i in range(N_ITEMS)]], dtype=np.float32))
+    T = sp.csr_matrix(H.multiply(CUTOFF_DAY))
+    Ux, bu = model.fold_in(H, T)
+    pred = model.predict_ratings(H, T)[0]
+    bias_only = model.mu + bu[0] + model.b_i
+    assert np.std(pred - bias_only) > 0.05  # U . V_i varies over the items: not a bias-only model
+    assert np.std(model.V @ Ux[0]) > 0.05

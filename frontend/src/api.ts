@@ -18,11 +18,11 @@ export type Restaurant = {
   user_stars?: number;
   /** ST-HFT only: keywords of the restaurant's dominant topic (from theta_i) */
   topics?: string[];
-  /** ST-HFT only: fit with the user's usual dining areas (2D KDE density in 0..1) */
+  /** ST-HFT, ST-ALS and ST-LightGCN: fit with the user's usual dining areas (2D KDE density in 0..1) */
   area_fit?: { value: number; level: "high" | "mid" | "low"; label: string; km_to_usual: number };
 };
 
-export type AlgoKey = "cf_basic" | "cf_advanced" | "content" | "st_hft";
+export type AlgoKey = "cf_basic" | "cf_advanced" | "content" | "st_hft" | "st_als" | "st_lightgcn";
 
 export type AlgoInfo = { title: string; method: string; description: string };
 

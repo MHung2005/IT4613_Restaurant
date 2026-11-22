@@ -1,0 +1,47 @@
+[
+  {
+    "round": 1,
+    "nit": 150,
+    "nfev": 165,
+    "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+    "loss": 1710909.4353267567,
+    "grad_norm": 6397.898555318528,
+    "kappa": 6.569786107161236,
+    "mean_max_theta": 0.6024535444847176,
+    "seconds": 519.851927280426,
+    "lda_seconds": 200.4533634185791
+  },
+  {
+    "round": 2,
+    "nit": 150,
+    "nfev": 167,
+    "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+    "loss": 1569725.4592369227,
+    "grad_norm": 2188.0768885760613,
+    "kappa": 9.550509919628068,
+    "mean_max_theta": 0.6009010771606136,
+    "seconds": 816.4949340820312
+  },
+  {
+    "round": 3,
+    "nit": 150,
+    "nfev": 168,
+    "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+    "loss": 1529380.537770929,
+    "grad_norm": 2057.5639603123695,
+    "kappa": 18.81293759936847,
+    "mean_max_theta": 0.6032041329308911,
+    "seconds": 1108.031270980835
+  },
+  {
+    "round": 4,
+    "nit": 150,
+    "nfev": 168,
+    "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+    "loss": 1506390.1056088288,
+    "grad_norm": 1366.1709645212816,
+    "kappa": 51.04132543073575,
+    "mean_max_theta": 0.6055450446039848,
+    "seconds": 1400.148469209671
+  }
+]

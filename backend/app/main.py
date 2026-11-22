@@ -275,7 +275,7 @@ def recommend(algo: str, body: RecommendIn, account: dict = Depends(current_acco
     if ALGORITHMS[algo]["model"] not in svc().models:
         raise HTTPException(503, f"Mô hình {algo} chưa có trong artifacts; chạy lại recsys.serving.build")
     t0 = time.time()
-    if algo == "st_hft":
+    if ALGORITHMS[algo].get("timed", False):
         H, T, t_ref = history_timed(db, account)  # fold-in with time-decay needs the time of every rating
     else:
         H, T, t_ref = history(db, account), None, None

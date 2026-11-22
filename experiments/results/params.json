@@ -1,4 +1,5 @@
 {
+  "Popularity": {},
   "ItemKNN": {
     "k": 200,
     "shrink": 10,
@@ -13,5 +14,39 @@
     "weights": {
       "text": 1.0
     }
+  },
+  "STHFT": {
+    "K": 16,
+    "half_life_days": 365.0,
+    "lambda_text": 0.1,
+    "kde_bandwidth_km": 1.5,
+    "beta_geo": 0.25,
+    "alpha": 15.0,
+    "pivot": 3.0,
+    "reg": 5.0,
+    "vocab_size": 8000,
+    "max_tokens": 300,
+    "n_rounds": 4,
+    "lbfgs_iter": 150
+  },
+  "STALS": {
+    "factors": 256,
+    "alpha": 20,
+    "reg": 0.05,
+    "iterations": 20,
+    "half_life_days": 365.0,
+    "kde_bandwidth_km": 1.5,
+    "beta_geo": 0.25
+  },
+  "STLightGCN": {
+    "dim": 64,
+    "layers": 3,
+    "epochs": 30,
+    "batch_size": 32768,
+    "lr": 0.01,
+    "reg": 0.0001,
+    "half_life_days": 365.0,
+    "kde_bandwidth_km": 1.5,
+    "beta_geo": 0.25
   }
 }

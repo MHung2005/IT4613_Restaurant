@@ -38,3 +38,20 @@ def test_ild_identical_items_zero():
     v = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
     assert M.intra_list_diversity(np.array([[0, 1]]), v)[0] == pytest.approx(0.0)
     assert M.intra_list_diversity(np.array([[0, 2]]), v)[0] == pytest.approx(1.0)
+
+
+def test_paired_bootstrap():
+    from recsys.eval.metrics import paired_bootstrap
+
+    rng = np.random.default_rng(0)
+    b = rng.random(500)
+    clear = paired_bootstrap(b + 0.1 + rng.normal(0, 0.02, 500), b, n_boot=500, seed=1)
+    assert clear["delta"] == pytest.approx(0.1, abs=0.01)
+    assert clear["ci_low"] > 0 and clear["p"] < 0.01 and clear["ci_low"] < clear["delta"] < clear["ci_high"]
+    same = paired_bootstrap(b, b, n_boot=500, seed=1)
+    assert same["delta"] == 0 and same["p"] == 1.0 and same["ci_low"] <= 0 <= same["ci_high"]
+    noise = paired_bootstrap(b + rng.normal(0, 0.3, 500), b, n_boot=500, seed=1)
+    assert noise["ci_low"] < 0 < noise["ci_high"] and noise["p"] > 0.05
+    assert paired_bootstrap(b + 0.1, b, n_boot=200, seed=7) == paired_bootstrap(b + 0.1, b, n_boot=200, seed=7)
+    with pytest.raises(ValueError):
+        paired_bootstrap(b, b[:10])

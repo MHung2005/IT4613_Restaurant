@@ -52,3 +52,17 @@ class Recommender:
 
     def __repr__(self) -> str:
         return self.name
+
+
+class Popularity(Recommender):
+    """Baseline: every user gets the items ordered by their number of fit-period users (same list for everyone)."""
+
+    name = "Popularity"
+
+    def fit(self, split: Split) -> Popularity:
+        super().fit(split)
+        self.pop = split.item_popularity().astype(np.float32)
+        return self
+
+    def score_history(self, H: sp.csr_matrix) -> np.ndarray:
+        return np.tile(self.pop, (H.shape[0], 1))

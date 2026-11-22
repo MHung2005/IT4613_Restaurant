@@ -38,3 +38,18 @@ ST_HFT = {
     "kde_bandwidth_km": 1.5,  # h of the Gaussian kernel
     "beta_geo": 0.25,  # weight of the (z-scored) log KDE density in the final score
 }
+
+# Spatio-temporal LightGCN (recsys/models/st_lightgcn.py): same decay / KDE / fusion weights as ST-HFT and ST-ALS.
+ST_LIGHTGCN = {
+    "half_life_days": ST_HFT["half_life_days"],
+    "kde_bandwidth_km": ST_HFT["kde_bandwidth_km"],
+    "beta_geo": ST_HFT["beta_geo"],
+}
+
+# Spatio-temporal ALS (recsys/models/st_als.py): time-weighted ALS fold-in + the same 2D KDE as ST-HFT.
+# Decay and KDE use the ST-HFT values so the two spatio-temporal models are comparable.
+ST_ALS = {
+    "half_life_days": ST_HFT["half_life_days"],
+    "kde_bandwidth_km": ST_HFT["kde_bandwidth_km"],
+    "beta_geo": ST_HFT["beta_geo"],  # score = (1 - beta_geo) z(preference) + beta_geo z(log KDE)
+}

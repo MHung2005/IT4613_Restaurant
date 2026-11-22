@@ -1,6 +1,7 @@
 # Data and build artifacts (rebuilt from the Yelp raw files, see README)
 # (anchored to the repo root: an unanchored "data/" would also hide the recsys/data package)
-/data/
+/data/*
+!/data/README.md
 /artifacts/
 
 # Python

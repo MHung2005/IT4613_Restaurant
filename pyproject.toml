@@ -22,6 +22,7 @@ dependencies = [
 dev = [
     "ruff>=0.6",
     "pytest>=8",
+    "httpx2",  # fastapi TestClient (starlette imports httpx2 first)
     "markdown>=3.11.1",
 ]
 eda = [

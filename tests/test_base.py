@@ -28,3 +28,14 @@ def test_itemknn_recommends_co_reviewed_item():
     s = m.score_history(sp.csr_matrix(np.array([[5, 0, 0]], dtype=np.float32)))[0]
     assert s[1] > s[2]
     assert m.neighbours(0, 2)[0][0] == 1
+
+
+def test_popularity_is_user_independent_and_counts_users():
+    from recsys.models.base import Popularity
+
+    X = np.array([[5, 0, 3], [4, 0, 0], [0, 0, 2]], dtype=np.float32)
+    m = Popularity().fit(_split(X))
+    s = m.score_history(sp.csr_matrix(np.array([[0, 0, 0], [5, 5, 5]], dtype=np.float32)))
+    np.testing.assert_array_equal(s[0], [2, 0, 2])
+    np.testing.assert_array_equal(s[0], s[1])
+    assert m.score(np.array([0, 1])).shape == (2, 3)

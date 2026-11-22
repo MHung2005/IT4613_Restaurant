@@ -50,13 +50,17 @@ def main() -> None:
     split = make_split()
     log(f"serving split {split.X.shape}, nnz={split.X.nnz}")
     content = ContentIndex()
-    models = {name: build(name, content).fit(split) for name in PARAMS}
+    models = {}
+    for name in PARAMS:  # ST-ALS shares the item factors of the ALS fitted before it
+        models[name] = build(name, content, **({"als": models["ALS"]} if name == "STALS" else {})).fit(split)
     log(f"fitted {list(models)}")
     personas = pick_personas(split)
     log(f"personas: {len(personas)}")
 
     models["ALS"].U = None  # recomputed by fold-in on demand
     models["Content"].index, models["Content"].V = None, None  # stored once in content.pkl
+    models["STLightGCN"].compact()  # keeps only item_embeddings and the km plane: no training state, no torch
+    models["STALS"].compact()  # its item factors are the ALS ones, re-attached by RecService
     models["STHFT"].compact()  # ST-HFT keeps V, b_i, Psi, topic words and the (x, y) km plane of the items
     for m in models.values():
         m.split = None

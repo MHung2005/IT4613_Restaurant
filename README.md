@@ -1,7 +1,8 @@
 # Ăn gì ở Philly — Hệ gợi ý nhà hàng trên Yelp Open Dataset
 
 Đồ án môn **Hệ gợi ý (IT4613)**, SOICT – HUST. Website gợi ý nhà hàng tại vùng đô thị Philadelphia với
-5 thuật toán (4 thuật toán gốc + ST-HFT đề xuất), chọn qua thanh điều hướng:
+7 thuật toán (4 thuật toán gốc + 3 mô hình không-thời gian đề xuất: ST-HFT, ST-ALS, ST-LightGCN), chọn qua thanh
+điều hướng:
 
 | Tab | Thuật toán | Cài đặt |
 |---|---|---|
@@ -9,6 +10,8 @@
 | Lọc cộng tác nâng cao | Phân rã ma trận ALS trên phản hồi ẩn, fold-in cho người dùng mới | `recsys/models/mf.py` |
 | Dựa trên nội dung | TF-IDF trên review + tip (bảng `item_context`), hồ sơ người dùng có trọng số | `recsys/models/content.py` |
 | HFT Không-Thời Gian (đề xuất) | HFT item-topics (nhân tố ẩn gắn với chủ đề review) + Time-Decay + KDE 2D theo vị trí; fold-in dạng đóng | `recsys/models/st_hft.py` |
+| ALS Không-Thời Gian (đề xuất) | ALS với độ tin cậy suy giảm theo thời gian (fold-in dạng đóng) + KDE 2D theo vị trí, dùng chung vector quán của ALS | `recsys/models/st_als.py` |
+| LightGCN Không-Thời Gian (đề xuất) | LightGCN huấn luyện bằng BPR (NumPy/SciPy) + fold-in trung bình có trọng số thời gian + KDE 2D theo vị trí | `recsys/models/st_lightgcn.py` |
 | Dựa trên tri thức | Lọc ràng buộc, xếp hạng MAUT, nới lỏng tối thiểu, critiquing | `recsys/models/kb.py` |
 
 Chỉ khách hàng đã **đăng ký và đăng nhập** mới xem được gợi ý. Form đăng ký gồm 3 bước và là dữ liệu đầu vào
@@ -43,6 +46,7 @@ Mốc thời gian (`recsys/config.py`): mô hình học từ mọi tương tác 
 
 Yêu cầu: Python 3.11 (khuyến nghị cài qua [uv](https://docs.astral.sh/uv/)), Node.js ≥ 18, và đã có
 `data/processed/*.parquet` cùng `artifacts/serving/` (kèm trong file nộp, hoặc tự tạo theo mục 3).
+Bốn bảng `data/processed/*.parquet` tải từ Google Drive theo hướng dẫn trong [data/README.md](data/README.md).
 
 ```bash
 uv sync
