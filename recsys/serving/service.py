@@ -85,9 +85,12 @@ ALGORITHMS = {
     },
 }
 
-# (min KDE density, level, label): the frontend colours the badge by ``level``
-AREA_FIT_LEVELS = ((0.5, "high", "Rất quen khu vực này"), (0.15, "mid", "Gần khu vực quen thuộc"),
-                   (0.0, "low", "Xa khu vực quen thuộc"))
+# (max distance to the nearest liked restaurant as a multiple of the KDE bandwidth h, level, label). The level is
+# derived from the same km figure printed on the card, so the two can never contradict each other (a percentile of
+# the density does not work: recommended places are already KDE-selected, so most sit in the top density decile).
+# The frontend colours the badge by ``level``.
+AREA_FIT_LEVELS = ((1.0, "high", "Rất gần quán bạn từng thích"), (2.0, "mid", "Gần khu vực quen thuộc"),
+                   (float("inf"), "low", "Xa khu vực quen thuộc"))
 
 
 @dataclass
@@ -268,11 +271,11 @@ class RecService:
         liked, visited = self._future(yelp_user_id, H)
         for j in top:
             if algo == "st_hft":
-                c = self._st_hft_card(int(j), req, scores[j], extra[0][j], extra[1][j], H)
+                c = self._st_hft_card(int(j), req, scores[j], extra[0][j], extra[1], H)
             elif algo == "st_als":
-                c = self._st_als_card(int(j), req, scores[j], extra[j], H)
+                c = self._st_als_card(int(j), req, scores[j], extra, H)
             elif algo == "st_lightgcn":
-                c = self._st_lightgcn_card(int(j), req, scores[j], extra[j], H)
+                c = self._st_lightgcn_card(int(j), req, scores[j], extra, H)
             else:
                 c = self.card(self.item_rest_row[j], req, scores[j], self._reasons(algo, int(j), H))
             c["hit"] = "liked" if j in liked else "visited" if j in visited else None
@@ -281,37 +284,37 @@ class RecService:
         out["n_future_likes"] = len(liked)
         return out
 
-    def _st_hft_card(self, j: int, req: Request, score: float, pred_stars: float, density: float,
+    def _st_hft_card(self, j: int, req: Request, score: float, pred_stars: float, dens: np.ndarray,
                      H: sp.csr_matrix) -> dict:
         """Card of an ST-HFT recommendation: topic keywords, area fit (KDE) and distance to the user's usual area."""
         m = self.models["STHFT"]
         topic = m.get_item_topics(j)
-        area = self._area_fit(m.xy, j, density, H)
+        area = self._area_fit(m.xy, j, dens, H, m.h)
         reasons = ["Chủ đề: " + ", ".join(topic["words"]),
-                   f"Cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km · "
+                   f"{area['label']} · cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km · "
                    f"dự đoán {np.clip(pred_stars, 1, 5):.1f}★"]
         c = self.card(self.item_rest_row[j], req, score, reasons)
         c["topics"] = topic["words"]
         c["area_fit"] = area
         return c
 
-    def _st_als_card(self, j: int, req: Request, score: float, density: float, H: sp.csr_matrix) -> dict:
+    def _st_als_card(self, j: int, req: Request, score: float, dens: np.ndarray, H: sp.csr_matrix) -> dict:
         """Card of an ST-ALS recommendation: ALS latent-space cue and spatial context (no review topics)."""
-        area = self._area_fit(self.models["STALS"].xy, j, density, H)
+        area = self._area_fit(self.models["STALS"].xy, j, dens, H, self.models["STALS"].h)
         reasons = self._reasons("cf_advanced", j, H)
-        reasons.append(f"{area['label']}: cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km")
+        reasons.append(f"{area['label']} · cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km")
         c = self.card(self.item_rest_row[j], req, score, reasons)
         c["area_fit"] = area
         return c
 
-    def _st_lightgcn_card(self, j: int, req: Request, score: float, density: float, H: sp.csr_matrix) -> dict:
+    def _st_lightgcn_card(self, j: int, req: Request, score: float, dens: np.ndarray, H: sp.csr_matrix) -> dict:
         """Card of an ST-LightGCN recommendation: graph-embedding similarity cue and spatial context."""
-        area = self._area_fit(self.models["STLightGCN"].xy, j, density, H)
+        area = self._area_fit(self.models["STLightGCN"].xy, j, dens, H, self.models["STLightGCN"].h)
         liked = self._liked(H)
         sims = self.lgcn_unit[liked] @ self.lgcn_unit[j]
         o = int(np.argmax(sims))
         reasons = [f"Cùng cụm trên đồ thị người dùng – quán (LightGCN) với {self._name(liked[o])} (cos {sims[o]:.2f})",
-                   f"{area['label']}: cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km"]
+                   f"{area['label']} · cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km"]
         c = self.card(self.item_rest_row[j], req, score, reasons)
         c["area_fit"] = area
         return c
@@ -323,12 +326,16 @@ class RecService:
         return liked if len(liked) else H.indices
 
     @staticmethod
-    def _area_fit(xy: np.ndarray, j: int, density: float, H: sp.csr_matrix) -> dict:
-        """KDE density of item ``j``, its level/label and the distance to the nearest restaurant the user liked."""
+    def _area_fit(xy: np.ndarray, j: int, dens: np.ndarray, H: sp.csr_matrix, h: float) -> dict:
+        """Area fit of item ``j``: the distance to the nearest restaurant the user liked, and the level/label from that
+        distance in units of the KDE bandwidth ``h`` (km). ``value`` is the KDE density and ``percentile`` its rank
+        among all restaurants of the user's CF universe (``dens``); both only feed the tooltip."""
         liked = RecService._liked(H)
         km = float(np.sqrt(((xy[liked] - xy[j]) ** 2).sum(1)).min())
-        _, level, label = next(lv for lv in AREA_FIT_LEVELS if density >= lv[0])
-        return {"value": round(float(density), 3), "level": level, "label": label, "km_to_usual": round(km, 2)}
+        percentile = float((dens < dens[j]).mean())  # strict: ties (e.g. underflowed zeros) do not inflate it
+        _, level, label = next(lv for lv in AREA_FIT_LEVELS if km <= lv[0] * h)
+        return {"value": round(float(dens[j]), 3), "percentile": round(percentile, 3), "level": level,
+                "label": label, "km_to_usual": round(km, 2)}
 
     def _future(self, yelp_user_id: str | None, H: sp.csr_matrix) -> tuple[set[int], set[int]]:
         """Restaurants a Yelp user reviewed after the cutoff (liked = >= 4 stars), excluding their history."""

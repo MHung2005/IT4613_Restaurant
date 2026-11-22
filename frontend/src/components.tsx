@@ -136,7 +136,7 @@ export function RestaurantItem({
             ))}
             {r.area_fit && (
               <span
-                title={`Mật độ KDE ${r.area_fit.value} · cách quán bạn thích gần nhất ${r.area_fit.km_to_usual} km`}
+                title={`Mật độ KDE ${r.area_fit.value} (cao hơn ${Math.round(r.area_fit.percentile * 100)}% số quán trong toàn khu vực) · cách quán bạn thích gần nhất ${r.area_fit.km_to_usual} km`}
                 className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                   AREA_FIT_STYLE[r.area_fit.level]
                 }`}

@@ -201,3 +201,26 @@ def test_recommend_endpoint_end_to_end(parts, tmp_path, monkeypatch):
     assert any("nhân tố ẩn" in x for x in first["reasons"])  # ALS latent-space cue, in Vietnamese
     assert {c["business_id"] for c in body["items"]}.isdisjoint({"15", "16", "17"})
     assert sum(int(c["business_id"]) >= 15 for c in body["items"]) >= 6  # follows the user's neighbourhood
+
+
+def test_area_fit_level_follows_distance_in_bandwidth_units(parts):
+    from recsys.serving.service import RecService
+
+    _, _, m = parts
+    H = row([0, 3, 15, 28])  # liked places scattered over both areas
+    dens = m.area_fit(H)[0]
+    h = 0.05  # small bandwidth so that all three levels occur among the synthetic items
+    levels = set()
+    for j in range(N_ITEMS):
+        area = RecService._area_fit(m.xy, j, dens, H, h)
+        assert 0.0 <= area["percentile"] <= 1.0
+        levels.add(area["level"])
+        if area["level"] == "high":
+            assert area["km_to_usual"] <= h + 0.005  # km is rounded to 2 decimals
+        if area["level"] == "low":
+            assert area["km_to_usual"] > 2 * h - 0.005
+    assert RecService._area_fit(m.xy, 29, dens, H, h)["level"] == "high"  # duplicate of liked item 28: 0 km
+    assert RecService._area_fit(m.xy, 29, dens, H, h)["km_to_usual"] == 0.0
+    assert {"high", "low"} <= levels
+    far = RecService._area_fit(m.xy, 29, dens, H, 1e-9)  # still 0 km => "high" whatever h is
+    assert far["level"] == "high"
