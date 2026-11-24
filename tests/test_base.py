@@ -59,5 +59,11 @@ def test_registry_builds_every_model_with_its_params():
     from recsys.models.registry import MODELS, PARAMS, SERVED, build
 
     assert set(SERVED) <= set(PARAMS) == set(MODELS)
-    m = build("STALS", factors=8)
-    assert m.factors == 8 and m.half_life_days == PARAMS["STALS"]["half_life_days"]
+    assert SERVED == ("ItemKNN", "HFT", "STHFT")
+    m = build("ItemKNN", k=8)
+    assert m.k == 8 and m.shrink == PARAMS["ItemKNN"]["shrink"]
+    hft, st = build("HFT"), build("STHFT")
+    # HFT and ST-HFT share the rating + topic model; ST-HFT adds confidence weights, time-decay and KDE
+    assert hft.K == st.K and hft.lambda_text == st.lambda_text and hft.reg == st.reg
+    assert hft.alpha == 0 and not hft.use_time and not hft.use_geo
+    assert st.alpha > 0 and st.use_time and st.use_geo and st.beta_geo > 0

@@ -6,7 +6,7 @@ import { useApp } from "./state";
 /** off = ignored, want = optional (small boost to the model's score), must = required (filter). */
 export type Mode = "off" | "want" | "must";
 
-/** Knowledge-based constraints of the hybrid history-based recommenders (shared by ST-HFT, ST-ALS, ST-LightGCN). */
+/** Knowledge-based constraints of the hybrid history-based recommenders (shared by Hybrid Item-kNN, HFT and ST-HFT). */
 export type HybridFilters = {
   maxKm: number | null; // required radius
   categories: string[];

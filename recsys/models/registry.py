@@ -6,30 +6,31 @@ Single source for the offline evaluation (:mod:`recsys.experiments.run`) and the
 
 from __future__ import annotations
 
-from recsys.config import ST_HFT, ST_SHARED
+from recsys.config import ST_HFT
 from recsys.models.base import Popularity, Recommender
-from recsys.models.st_als import SpatioTemporalALS
-from recsys.models.st_hft import SpatioTemporalHFT
-from recsys.models.st_lightgcn import SpatioTemporalLightGCN
+from recsys.models.knn import ItemKNN
+from recsys.models.st_hft import HFT, SpatioTemporalHFT
 
-# hyper-parameters chosen on a validation period (fit < 2019-01-01, target 2019-01..06)
+# shared by HFT and ST-HFT, so the two differ only by the confidence weights, the time-decay and the KDE
+HFT_COMMON = {"K": ST_HFT["K"], "lambda_text": ST_HFT["lambda_text"], "reg": 5.0, "vocab_size": 8000,
+              "max_tokens": 300, "n_rounds": 4, "lbfgs_iter": 150}
+
+# The evolution of the project (the knowledge-based recommender, method 1, has no learned parameters):
+# Popularity (baseline) -> Item-kNN (method 2) -> HFT (method 3) -> ST-HFT (method 4).
+# Item-kNN keeps the settings of the earlier version; HFT / ST-HFT are not tuned on a validation period yet.
 PARAMS = {
     "Popularity": {},
-    # not tuned on a validation period yet: K, half-life, lambda_text, bandwidth and beta come from config.ST_HFT
-    "STHFT": {**ST_HFT, "alpha": 15.0, "pivot": 3.0, "reg": 5.0, "vocab_size": 8000, "max_tokens": 300,
-              "n_rounds": 4, "lbfgs_iter": 150},
-    # ST-ALS trains its own ALS item factors (factors/alpha/reg/iterations) and folds every user in
-    "STALS": {"factors": 256, "alpha": 20, "reg": 0.05, "iterations": 20, **ST_SHARED},
-    # not tuned on a validation period yet; the standalone LightGCN row reuses these embeddings (no decay, no KDE)
-    "STLightGCN": {"dim": 64, "layers": 3, "epochs": 30, "batch_size": 32768, "lr": 0.01, "reg": 1e-4,
-                   **ST_SHARED},
+    "ItemKNN": {"k": 200, "shrink": 10.0, "similarity": "cosine"},
+    "HFT": dict(HFT_COMMON),
+    "STHFT": {**HFT_COMMON, "half_life_days": ST_HFT["half_life_days"], "kde_bandwidth_km": ST_HFT["kde_bandwidth_km"],
+              "beta_geo": ST_HFT["beta_geo"], "alpha": 15.0, "pivot": 3.0},
 }
 
-MODELS: dict[str, type[Recommender]] = {"Popularity": Popularity, "STHFT": SpatioTemporalHFT,
-                                        "STALS": SpatioTemporalALS, "STLightGCN": SpatioTemporalLightGCN}
+MODELS: dict[str, type[Recommender]] = {"Popularity": Popularity, "ItemKNN": ItemKNN, "HFT": HFT,
+                                        "STHFT": SpatioTemporalHFT}
 
-# the models the web app serves (the Popularity baseline is only evaluated offline)
-SERVED = ("STHFT", "STALS", "STLightGCN")
+# the models the web app serves, each as a hybrid with the knowledge-based filter (Popularity is offline only)
+SERVED = ("ItemKNN", "HFT", "STHFT")
 
 
 def build(name: str, **overrides) -> Recommender:

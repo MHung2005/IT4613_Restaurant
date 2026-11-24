@@ -7,9 +7,9 @@ import pandas as pd
 import pytest
 
 from recsys.models.kb import Constraint
-from recsys.models.st_als import SpatioTemporalALS
+from recsys.models.knn import ItemKNN
 from recsys.serving.service import MIN_RESULTS, RecService, Request
-from tests.test_st_als import CUTOFF_DAY, N_ITEMS, F, item_factors, row, synthetic, timed
+from tests.test_knn import CUTOFF_DAY, N_ITEMS, row, synthetic, timed
 
 OPEN_ALL = json.dumps([[0, 1440]] * 7)
 HISTORY = [15, 16, 17]  # east / sushi
@@ -36,9 +36,8 @@ def _rest(split) -> pd.DataFrame:
 @pytest.fixture(scope="module")
 def svc():
     split = synthetic()
-    m = SpatioTemporalALS(factors=F, alpha=20.0, reg=0.05, half_life_days=365.0,
-                          item_factors=item_factors(split)).fit(split)
-    return RecService(split, {"STALS": m}, _rest(split))
+    m = ItemKNN(k=20, shrink=10.0).fit(split)
+    return RecService(split, {"ItemKNN": m}, _rest(split))
 
 
 @pytest.fixture(scope="module")
@@ -48,7 +47,7 @@ def H():
 
 def _rec(svc, H, constraints=None, k=30, **kw):
     T = timed(H, [CUTOFF_DAY] * H.nnz)
-    return svc.recommend("st_als", H, Request(), k=k, T=T, t_ref=CUTOFF_DAY, constraints=constraints, **kw)
+    return svc.recommend("item_knn", H, Request(), k=k, T=T, t_ref=CUTOFF_DAY, constraints=constraints, **kw)
 
 
 def _ids(out):
@@ -100,7 +99,7 @@ def test_max_km_is_a_required_radius_and_relaxations_count_cf_candidates_only(sv
     east = svc.split.item_lat[20], svc.split.item_lon[20]
     req = Request(*east)
     T = timed(H, [CUTOFF_DAY] * H.nnz)
-    out = svc.recommend("st_als", H, req, k=30, max_km=0.5, T=T, t_ref=CUTOFF_DAY,
+    out = svc.recommend("item_knn", H, req, k=30, max_km=0.5, T=T, t_ref=CUTOFF_DAY,
                         constraints=[Constraint("categories", ["Sushi"]), Constraint("price_max", 1)])
     assert out["constraints"][-1] == {"key": "radius_km", "label": "trong bán kính 0.5 km", "required": True}
     # cheap ($) sushi of the CF universe: 18, 21, 24, 27 (15 is in the history); "outside" is never a candidate
@@ -139,11 +138,11 @@ def test_endpoint_passes_constraints_and_rejects_bad_ones(svc, tmp_path, monkeyp
     body = {"k": 10, "when": "2019-06-03T12:00",
             "constraints": [{"key": "categories", "value": ["Pizza"]},
                             {"key": "delivery", "value": True, "required": False}]}
-    r = client.post("/api/recommend/st_als", json=body, headers=headers)
+    r = client.post("/api/recommend/item_knn", json=body, headers=headers)
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["items"] and all(int(c["business_id"]) < 15 for c in out["items"])
     assert out["n_candidates"] == 15 and [c["required"] for c in out["constraints"]] == [True, False]
 
     bad = {"constraints": [{"key": "no_such_key"}]}
-    assert client.post("/api/recommend/st_als", json=bad, headers=headers).status_code == 400
+    assert client.post("/api/recommend/item_knn", json=bad, headers=headers).status_code == 400

@@ -1,4 +1,4 @@
-"""Time, space and score fusion shared by the three spatio-temporal models (ST-HFT, ST-ALS, ST-LightGCN).
+"""Time, space and score fusion of the spatio-temporal model ST-HFT (method 4 of the project).
 
 A model supplies ``_preference(H, T, t_ref)`` (preference scores over the CF universe from a timed history) and the
 attributes below; :class:`SpatioTemporalScoring` adds the exponential time-decay, the personalised 2D KDE and the
@@ -7,7 +7,7 @@ z-score fusion
     score = (1 - b) * z(preference) + b * z(log(p_KDE + eps))
 
 with z-scores over the items the user has not seen, ``b = beta_geo`` for a user with usable coordinates and ``b = 0``
-for one without, so the three models differ only in their preference part.
+for one without. Plain HFT (method 3) uses the same class with ``use_time = use_geo = False``.
 
 The module-level functions are the pure building blocks: review days and ages (``day_of``, ``row_days``,
 ``ages_since``, ``decay_weight``), the km plane and distances (``to_km_plane``, ``haversine_km``), the KDE

@@ -16,15 +16,16 @@ export type Restaurant = {
   reasons: string[];
   hit?: "liked" | "visited" | null;
   user_stars?: number;
-  /** ST-HFT only: keywords of the restaurant's dominant topic (from theta_i) */
+  /** HFT and ST-HFT: keywords of the restaurant's dominant topic (from theta_i) */
   topics?: string[];
-  /** ST-HFT, ST-ALS and ST-LightGCN: fit with the user's usual dining areas (2D KDE density in 0..1) */
+  /** ST-HFT only: fit with the user's usual dining areas (2D KDE density in 0..1) */
   // level/label come from km_to_usual vs the KDE bandwidth (<= h high, <= 2h mid); value/percentile are the KDE density
   // and its rank among all restaurants of the user's universe (tooltip only)
   area_fit?: { value: number; percentile: number; level: "high" | "mid" | "low"; label: string; km_to_usual: number };
 };
 
-export type AlgoKey = "st_hft" | "st_als" | "st_lightgcn";
+/** The hybrids of the evolution: knowledge-based filter + Item-kNN (method 2), HFT (3) or ST-HFT (4) ranking. */
+export type AlgoKey = "item_knn" | "hft" | "st_hft";
 
 export type AlgoInfo = { title: string; method: string; description: string };
 

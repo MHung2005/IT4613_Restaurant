@@ -31,9 +31,9 @@ createRoot(document.getElementById("root")!).render(
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/item-knn" element={guarded(<Algo key="item_knn" algo="item_knn" />)} />
+            <Route path="/hft" element={guarded(<Algo key="hft" algo="hft" />)} />
             <Route path="/st-hft" element={guarded(<Algo key="st_hft" algo="st_hft" />)} />
-            <Route path="/st-als" element={guarded(<Algo key="st_als" algo="st_als" />)} />
-            <Route path="/st-lightgcn" element={guarded(<Algo key="st_lightgcn" algo="st_lightgcn" />)} />
             <Route path="/knowledge" element={guarded(<Knowledge />)} />
             <Route path="/profile" element={guarded(<Profile />)} />
             <Route path="/r/:id" element={guarded(<Restaurant />)} />

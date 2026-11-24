@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gợi ý dựa trên tri thức</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Tài liệu tra cứu · <a href="../lessons/0003-goi-y-dua-tren-tri-thuc.html">Bài 0003</a></p>
+<h1>Gợi ý dựa trên tri thức (KB)</h1>
+<p class="subtitle">Ba khía cạnh, các công thức, và đúng hàm trong <code>recsys/models/kb.py</code>.</p>
+
+<h2>Vòng đời</h2>
+<table>
+<tr><th>Khía cạnh</th><th>KB làm gì</th><th>Ở đâu</th></tr>
+<tr><td>Huấn luyện</td><td>Không học tham số. Dựng cơ sở tri thức: thuộc tính quán đã làm sạch (thiếu = không rõ, D8), log độ phổ biến trước cutoff, vector loại món; hằng số đặt tay</td><td><code>KnowledgeBase.__init__</code>, <code>RecService.kb</code>, <code>category_vectors</code></td></tr>
+<tr><td>Thực nghiệm offline</td><td>Không có trong RESULTS.md (Yelp không có truy vấn). Chỉ kiểm thử tính đúng. <code>category_vectors</code> dùng cho ILD@10 của các mô hình khác</td><td><code>tests/test_kb.py</code>, <code>tests/test_hybrid.py</code>, <code>run.py:64</code></td></tr>
+<tr><td>Gợi ý online</td><td>S 3 giá trị → lọc bắt buộc → MAUT → top-k + giải thích → nới lỏng nếu &lt; 5 → critique</td><td><code>search</code>, <code>relaxations</code>, <code>critique</code>; <code>/api/knowledge/*</code></td></tr>
+<tr><td>Lai với ST</td><td>Bắt buộc lọc ứng viên (vũ trụ CF − lịch sử); ưu tiên cộng \(0{,}5\,u_{\text{soft}}\) vào điểm z; thứ tự do mô hình ST</td><td><code>RecService.recommend</code>, <code>SOFT_WEIGHT</code>, <code>MIN_RESULTS</code></td></tr>
+</table>
+
+<h2>Ba giá trị</h2>
+<table>
+<tr><th>Giá trị S</th><th>Ràng buộc bắt buộc</th><th>Ràng buộc ưu tiên (\(u_{\text{soft}}\))</th></tr>
+<tr><td>1 thoả</td><td>qua</td><td>1</td></tr>
+<tr><td>0 vi phạm</td><td>loại</td><td>0</td></tr>
+<tr><td>NaN không rõ</td><td>loại</td><td>0,5</td></tr>
+</table>
+<p>Luôn biết: bán kính, sao tối thiểu, loại món. Có thể NaN: giá, tiện ích, giờ mở, Wi-Fi, đồ uống, độ ồn, không khí, bữa ăn.</p>
+
+<h2>MAUT</h2>
+<div class="math-block">$$U = \frac{1\cdot u_{\text{dist}} + 1\cdot u_{\text{rating}} + 0{,}5\cdot u_{\text{pop}} + 0{,}3\cdot u_{\text{price}} + 1\cdot u_{\text{soft}}}{3{,}8}$$</div>
+<table>
+<tr><td>\(u_{\text{dist}}\)</td><td>\(\operatorname{clip}(1 - d / \max(1{,}5R;\,0{,}5), 0, 1)\), \(R\) mặc định 10 km</td></tr>
+<tr><td>\(u_{\text{rating}}\)</td><td>\((\text{sao} - 1)/4\)</td></tr>
+<tr><td>\(u_{\text{pop}}\)</td><td>\(\log(1+n_i) / \max_j \log(1+n_j)\), \(n_i\) = số người đánh giá trước cutoff</td></tr>
+<tr><td>\(u_{\text{price}}\)</td><td>\(1 - \lvert p - p^*\rvert/3\), \(p^*\) = giá trần (mặc định 2), không rõ → 0,5</td></tr>
+<tr><td>\(u_{\text{soft}}\)</td><td>trung bình S trên ràng buộc ưu tiên, NaN → 0,5; không có ràng buộc ưu tiên → 0</td></tr>
+</table>
+
+<h2>Nới lỏng tối thiểu (<code>relaxations</code>)</h2>
+<ol>
+<li>Bỏ tổ hợp 1, 2, 3 ràng buộc bắt buộc; bỏ qua tập chứa một tập đã đủ (tối thiểu); ghi nhận nếu ≥ <code>MIN_RESULTS</code> (5).</li>
+<li>Nới số, giữ ràng buộc: bán kính ×1,5/2/3/5; giá trần +1… đến 4; sao −0,5, −1. Lấy bước nhỏ nhất đủ.</li>
+<li>Sắp: số thay đổi ↑, tổng <code>DEFAULT_PRIORITY</code> của ràng buộc bị bỏ ↑ (có TV = 1 … loại món = 7), số kết quả ↓. Trả 6.</li>
+</ol>
+
+<h2>Critique (<code>critique</code>)</h2>
+<table>
+<tr><th>Hướng</th><th>Điều kiện so với quán tham chiếu</th><th>Điểm</th></tr>
+<tr><td>rẻ hơn</td><td>giá nhỏ hơn, giá đã biết</td><td>\(U + \cos\)</td></tr>
+<tr><td>gần hơn</td><td>\(d &lt; 0{,}8\,d_{\text{ref}}\)</td><td>\(U + \cos\)</td></tr>
+<tr><td>đánh giá cao hơn</td><td>sao lớn hơn</td><td>\(U + \cos\)</td></tr>
+<tr><td>nổi tiếng hơn</td><td>\(u_{\text{pop}}\) lớn hơn</td><td>\(U + \cos\)</td></tr>
+<tr><td>tương tự</td><td>không</td><td>\(U + \cos\)</td></tr>
+<tr><td>loại món khác</td><td>không chung loại món</td><td>\(U\)</td></tr>
+</table>
+<p>\(\cos\) = cosine tập loại món (<code>category_vectors</code>). Ràng buộc bắt buộc cũ vẫn áp dụng.</p>
+</main>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" defer></script>
+<script src="../assets/widgets.js" defer></script>
+</body>
+</html>

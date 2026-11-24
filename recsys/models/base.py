@@ -1,10 +1,13 @@
-"""Common interface of the history-based recommenders (Popularity, ST-HFT, ST-ALS, ST-LightGCN).
+"""Common interface of the history-based recommenders (Popularity, Item-kNN, HFT, ST-HFT).
 
-Every model scores *all* items of the split's universe for a batch of users. Two entry points:
+Every model scores *all* items of the split's universe for a batch of users. Entry points:
 
 * ``score(uidx)`` for users seen in the fit period (offline evaluation);
 * ``score_history(H)`` for an arbitrary history matrix ``H`` (rows = users, values = stars),
-  which is how the web app scores a guest who rated a few restaurants (fold-in) without retraining.
+  which is how the web app scores a guest who rated a few restaurants (fold-in) without retraining;
+* ``score_parts(H, T, t_ref)`` -> ``fuse(parts, H)``: the path of the web app. By default the preference is
+  ``score_history(H)`` without a spatial part and ``fuse`` is its z-score over the unseen items;
+  :class:`recsys.models.spatiotemporal.SpatioTemporalScoring` overrides both (time-decay + 2D KDE).
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from recsys.data.dataset import Split
+from recsys.models.spatiotemporal import ScoreParts, unseen_mask, zscore
 
 
 def to_binary(H: sp.csr_matrix) -> sp.csr_matrix:
@@ -40,6 +44,23 @@ class Recommender:
 
     def score(self, uidx: np.ndarray) -> np.ndarray:
         return self.score_history(self.split.X[uidx])
+
+    def score_parts(self, H: sp.csr_matrix, T: sp.csr_matrix | None = None,
+                    t_ref: float | None = None) -> ScoreParts:
+        """Preference scores (rows x n_items) without a spatial part: review times are ignored, ``has_geo`` False."""
+        H = H.tocsr()
+        pref = np.asarray(self.score_history(H), dtype=np.float32)
+        zeros = np.zeros_like(pref)
+        return ScoreParts(pref, zeros, zeros, np.zeros(H.shape[0], dtype=bool))
+
+    def fuse(self, parts: ScoreParts, H: sp.csr_matrix) -> np.ndarray:
+        """``z(pref)`` over the unseen items of each row (same scale as the spatio-temporal fusion)."""
+        return zscore(parts.pref, unseen_mask(H)).astype(np.float32)
+
+    def compact(self) -> Recommender:
+        """Drop the split (reattached by :class:`recsys.serving.service.RecService`) before pickling."""
+        self.split = None
+        return self
 
     def __repr__(self) -> str:
         return self.name

@@ -5,7 +5,7 @@ import { ContextSentence, Empty, RestaurantList, Spinner } from "../components";
 import { FilterPanel, relax, toConstraints } from "../filters";
 import { useApp } from "../state";
 
-/** One of the history-based algorithms (ST-HFT, ST-ALS or ST-LightGCN), served as a hybrid: the knowledge-based
+/** One of the hybrids (Item-kNN, HFT or ST-HFT ranking), methods 2-4 of the project: the knowledge-based
  * constraints of the filter panel filter (required) or slightly boost (optional) the candidates, the model ranks them. */
 export default function Algo({ algo }: { algo: AlgoKey }) {
   const { meta, place, when, user, filters, setFilters } = useApp();

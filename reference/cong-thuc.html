@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Công thức và bản đồ code</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Tài liệu tra cứu</p>
+<h1>Công thức và bản đồ code</h1>
+<p class="subtitle">Một trang để mang vào phòng bảo vệ. Mỗi bài học mới sẽ thêm một mục.</p>
+
+<h2>Bản đồ code</h2>
+<table>
+<tr><th>Phần</th><th>File</th><th>Hàm / lớp chính</th></tr>
+<tr><td>Đường dẫn, quyết định dữ liệu D1–D7, siêu tham số dùng chung</td><td><code>recsys/config.py</code></td><td><code>CUTOFF</code>, <code>ST_SHARED</code></td></tr>
+<tr><td>Chia theo thời gian, ma trận X, T</td><td><code>recsys/data/dataset.py</code></td><td><code>make_split</code>, <code>Split.heldout</code></td></tr>
+<tr><td>Khung không–thời gian dùng chung</td><td><code>recsys/models/spatiotemporal.py</code></td><td><code>decay_weight</code>, <code>kde_density</code>, <code>zscore</code>, <code>SpatioTemporalScoring.fuse</code></td></tr>
+<tr><td>ST-HFT</td><td><code>recsys/models/st_hft.py</code></td><td><code>hft_loss_grad</code>, <code>fit</code>, <code>fold_in</code></td></tr>
+<tr><td>ST-ALS</td><td><code>recsys/models/st_als.py</code></td><td><code>als_item_factors</code>, <code>fold_in</code></td></tr>
+<tr><td>ST-LightGCN</td><td><code>recsys/models/st_lightgcn.py</code></td><td><code>normalized_adjacency</code>, <code>propagate</code>, <code>bpr_loss_grad</code>, <code>fold_in</code></td></tr>
+<tr><td>Dựa trên tri thức</td><td><code>recsys/models/kb.py</code></td><td><code>KnowledgeBase.evaluate</code>, <code>relaxations</code>, <code>utility</code>, <code>critique</code></td></tr>
+<tr><td>Siêu tham số mô hình</td><td><code>recsys/models/registry.py</code></td><td><code>PARAMS</code>, <code>SERVED</code></td></tr>
+<tr><td>Thực nghiệm offline (evaluation)</td><td><code>recsys/eval/protocol.py</code>, <code>metrics.py</code></td><td><code>Evaluator</code>, <code>ranking_metrics</code>, <code>paired_bootstrap</code></td></tr>
+<tr><td>Phục vụ (lai với ràng buộc)</td><td><code>recsys/serving/service.py</code></td><td><code>RecService.recommend</code></td></tr>
+</table>
+
+<h2>Khung chung của 3 mô hình ST</h2>
+<p><a href="../lessons/0001-khung-chung-khong-thoi-gian.html">Bài 0001</a></p>
+<div class="math-block">$$w_{\text{time}}(\Delta t) = \exp\!\Big(-\frac{\ln 2}{H}\,\Delta t\Big),\quad \Delta t = t_{\text{ref}} - t_{ui},\quad H = 365$$</div>
+<div class="math-block">$$p_{KDE}(i \mid u) = \frac{\sum_{j \in L_u} \omega_j \exp\!\big(-\lVert x_i - x_j\rVert^2 / 2h^2\big)}{\sum_{j\in L_u}\omega_j},\quad \omega_j = \max(r_{uj}-2.5,\,0.2)\cdot w_{\text{time}}$$</div>
+<p>\(L_u\): quán ≥ 4★ của u (tối đa 200 điểm nặng nhất), \(x\): toạ độ km quanh City Hall, \(h = 1.5\) km. Không chia \(2\pi h^2\), nên \(p_{KDE}\in[0,1]\).</p>
+<div class="math-block">$$\text{score}(u,i) = (1-b_u)\,z_u(\text{pref}_{ui}) + b_u\,z_u\big(\log(p_{KDE}+10^{-8})\big),\quad b_u = \beta\cdot[\,u \text{ có toạ độ}\,],\ \beta = 0.25$$</div>
+<p>\(z_u\): z-score trên các quán u <em>chưa</em> đánh giá. Quán đã đánh giá bị loại khỏi top-k (<code>mask_seen</code>).</p>
+
+<table>
+<tr><th>Mô hình</th><th>pref</th><th>Thời gian đi vào ở đâu</th></tr>
+<tr><td>ST-HFT</td><td>\(\mu + b_u + b_i + u\cdot V_i\)</td><td>Độ tin cậy \(c = 1 + \alpha\,\lvert r - 3\rvert\, w_{\text{time}}\)</td></tr>
+<tr><td>ST-ALS</td><td>\(x_u \cdot y_i\)</td><td>Độ tin cậy \(c = 1 + \alpha\, w_{\text{time}}\)</td></tr>
+<tr><td>ST-LightGCN</td><td>\(e_u\cdot e_i\)</td><td>Trọng số trung bình \(r_{ui}\, w_{\text{time}}\)</td></tr>
+</table>
+</main>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" defer></script>
+<script src="../assets/widgets.js" defer></script>
+</body>
+</html>

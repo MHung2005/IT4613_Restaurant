@@ -264,10 +264,11 @@ export function RateStars({ id, name }: { id: string; name: string }) {
 }
 
 export const NAV: { to: string; label: string; short: string }[] = [
-  { to: "/st-hft", label: "ST_HFT", short: "ST_HFT" },
-  { to: "/st-als", label: "ST_ALS", short: "ST_ALS" },
-  { to: "/st-lightgcn", label: "ST_LightGCN", short: "ST_LightGCN" },
-  { to: "/knowledge", label: "Dựa trên tri thức", short: "Tri thức" },
+  // the evolution of the project, method 1 -> 4
+  { to: "/knowledge", label: "1 · Dựa trên tri thức", short: "Tri thức" },
+  { to: "/item-knn", label: "2 · Hybrid Item-kNN", short: "Item-kNN" },
+  { to: "/hft", label: "3 · Hybrid HFT", short: "HFT" },
+  { to: "/st-hft", label: "4 · Hybrid ST-HFT", short: "ST-HFT" },
 ];
 
 export function Header() {

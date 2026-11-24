@@ -1,7 +1,7 @@
 ---
 name: soict-recsys-pptx-slides
 description: >
-  Phân tích mã nguồn dự án Hệ gợi ý (Recommender Systems - SOICT HUST) để rút trích tư duy thuật toán, logic xử lý dữ liệu và kiến trúc hệ thống, sau đó xuất file thuyết trình PowerPoint (.pptx). Tuyệt đối không đưa chi tiết lập trình vụn vặt lên slide.
+  Phân tích mã nguồn dự án Hệ gợi ý (Recommender Systems - SOICT HUST) để rút trích tư duy thuật toán, logic xử lý dữ liệu và kiến trúc hệ thống, sau đó xuất file thuyết trình PowerPoint (.pptx) hoàn chỉnh. Tuyệt đối không đưa chi tiết lập trình vụn vặt lên slide.
 ---
 
 # SOICT HUST — Logic-First Codebase-to-PPTX Skill 
@@ -57,21 +57,20 @@ Quét toàn bộ repo để nắm bắt bức tranh tổng thể, sau đó tóm 
 
 ---
 
-### Bước 2: Ánh xạ vào khung chuẩn 6 phần (15–20 Slides | 10–15 phút)
+### Bước 2: Ánh xạ vào khung chuẩn 6 phần (20–30 Slides | 20–25 phút)
 
-| Phần | Tên phần | Số slide | Thời lượng | Trọng tâm Logic cần làm nổi bật |
-| :--- | :--- | :---: | :---: | :--- |
-| **1** | **Giới thiệu & Phát biểu bài toán** | 2 – 3 | 1.5 – 2 phút | Slide bìa (`Hệ gợi ý - SOICT, ĐHBK Hà Nội`); Nỗi đau thực tế & Đặc thù dữ liệu (*Sparsity, Cold-start, Long-tail*); Định nghĩa Input/Output bài toán & 2–3 đóng góp cốt lõi. |
-| **2** | **Khám phá & Tiền xử lý dữ liệu** | 3 – 4 | 2 – 2.5 phút | Bảng thống kê dữ liệu kèm **Sparsity (%)**; Phát hiện từ biểu đồ EDA (*Long-tail*, phân phối hành vi) dẫn dắt quyết định chọn mô hình; Quy trình làm sạch & Chia tập chống **Data Leakage**. |
-| **3** | **Phương pháp & Mô hình hóa** | 4 – 5 | 3 – 4 phút | Sơ đồ luồng giải quyết bài toán (*End-to-End Pipeline*); Vai trò từng nhóm *Baseline*; Kiến trúc logic mô hình chính (biểu diễn *Embedding*, kết hợp đặc trưng, hàm mục tiêu). |
-| **4** | **Thực nghiệm & Phân tích kết quả** | 3 – 4 | 3 – 4 phút | Giao thức đánh giá (*Negative Sampling*, ý nghĩa độ đo `@K`); Bảng + Biểu đồ so sánh định lượng (in đậm kết quả tốt nhất + `+%`); *Ablation Study* & phân tích *Cold-start* / *Case Study*. |
-| **5** | **Kiến trúc hệ thống & Demo** | 2 | 1.5 – 2 phút | Sơ đồ kiến trúc tổng thể (*Offline Pipeline* vs. *Online Serving*); Kịch bản luồng người dùng Demo (Input ngữ cảnh/User $\rightarrow$ Danh sách gợi ý *Top-N*) + khung chờ **video dự phòng 1 phút**. |
-| **6** | **Kết luận & Hướng phát triển** | 1 – 2 | ~1 phút | Tổng kết giá trị giải pháp đạt được; Phân tích thẳng thắn hạn chế về mặt thuật toán/dữ liệu và hướng cải tiến khả thi. |
+| Phần | Tên phần |  Trọng tâm Logic cần làm nổi bật |
+| :--- | :--- |  :--- |
+| **1** | **Giới thiệu & Phát biểu bài toán** | Slide bìa (`Hệ gợi ý - SOICT, ĐHBK Hà Nội`); Nỗi đau thực tế & Đặc thù dữ liệu (*Sparsity, Cold-start, Long-tail*); Định nghĩa Input/Output bài toán & 2–3 đóng góp cốt lõi. |
+| **2** | **Khám phá & Tiền xử lý dữ liệu** |  Bảng thống kê dữ liệu kèm **Sparsity (%)**; Phát hiện từ biểu đồ EDA (*Long-tail*, phân phối hành vi) dẫn dắt quyết định chọn mô hình; Quy trình làm sạch & Chia tập chống **Data Leakage**. |
+| **3** | **Phương pháp & Mô hình hóa** |  Sơ đồ luồng giải quyết bài toán (*End-to-End Pipeline*); Vai trò từng nhóm *Baseline*; Kiến trúc logic mô hình chính (biểu diễn *Embedding*, kết hợp đặc trưng, hàm mục tiêu). |
+| **4** | **Thực nghiệm & Phân tích kết quả** |  Giao thức đánh giá (*Negative Sampling*, ý nghĩa độ đo `@K`); Bảng + Biểu đồ so sánh định lượng (in đậm kết quả tốt nhất + `+%`); *Ablation Study* & phân tích *Cold-start* / *Case Study*. |
+| **5** | **Kiến trúc hệ thống & Demo** |  Sơ đồ kiến trúc tổng thể (*Offline Pipeline* vs. *Online Serving*); Kịch bản luồng người dùng Demo (Input ngữ cảnh/User $\rightarrow$ Danh sách gợi ý *Top-N*) + khung chờ **video dự phòng 1 phút**. |
+| **6** | **Kết luận & Hướng phát triển** |  Tổng kết giá trị giải pháp đạt được; Phân tích thẳng thắn hạn chế về mặt thuật toán/dữ liệu và hướng cải tiến khả thi. |
 
 *(Khuyến nghị: Thêm 1–2 slide Phụ lục ở cuối chuẩn bị sẵn 4–5 câu hỏi phản biện trọng tâm của hội đồng SOICT về lựa chọn thuật toán, chống rò rỉ dữ liệu và đánh giá mô hình).*
 
----
-
+   
 ### Bước 3: Quy chuẩn trình bày `.pptx` (Trực quan & Súc tích)
 
 1. **Xuất file `.pptx` chuẩn 16:9 (`13.333" × 7.5"`) kèm Speaker Notes:**

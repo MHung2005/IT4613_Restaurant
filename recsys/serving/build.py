@@ -52,8 +52,8 @@ def main() -> None:
     personas = pick_personas(split)
     log(f"personas: {len(personas)}")
 
-    # compact() drops the split and training-only state: ST-HFT keeps V, b_i, Psi, topic words and the km plane,
-    # ST-ALS the ALS item factors (the Gram matrix is recomputed), ST-LightGCN only item_embeddings (no torch)
+    # compact() drops the split and training-only state: Item-kNN keeps its pruned similarity matrix S, HFT and
+    # ST-HFT keep V, b_i, Psi, the topic words and the km plane
     models = {name: m.compact() for name, m in models.items()}
     with open(OUT / "split.pkl", "wb") as fh:
         pickle.dump(split.to_artifact(), fh)

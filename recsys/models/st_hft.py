@@ -18,6 +18,9 @@ would make every ``theta_i`` uniform). ``Psi`` has the closed-form maximum-likel
 (smoothed log topic-word frequencies). The first assignment comes from an LDA fit on the same word counts, not from
 uniform random topics, which would be a fixed point of the sampler.
 
+:class:`HFT` is the plain model of the original paper (method 3 of the project): unweighted squared error
+(``alpha = 0``, so ``c = 1``), no time-decay and no KDE; the score is ``z(r_hat)``.
+
 A new user (web guest) is folded in without retraining: ``V`` and ``b_i`` stay fixed and ``(u_x, b_u)`` is the
 closed-form weighted ridge solution (:meth:`SpatioTemporalHFT.fold_in`).
 """
@@ -281,3 +284,20 @@ class SpatioTemporalHFT(SpatioTemporalScoring, Recommender):
 
     def _preference(self, H: sp.csr_matrix, T: sp.csr_matrix | None, t_ref: float | None) -> np.ndarray:
         return self.predict_ratings(H, T, t_ref)
+
+
+class HFT(SpatioTemporalHFT):
+    """Plain HFT (McAuley & Leskovec, RecSys 2013): the same rating + review-topic model as ST-HFT, fitted with the
+    unweighted squared error (``alpha = 0``: every rating has confidence 1), without time-decay and without KDE.
+
+    It is the first row of the ST-HFT ablation; ST-HFT adds the confidence weights, the time-decay and the KDE."""
+
+    name = "HFT"
+
+    def __init__(self, K: int = ST_HFT["K"], lambda_text: float = ST_HFT["lambda_text"], reg: float = 5.0,
+                 vocab_size: int = 8000, min_df: int = 5, max_df: float = 0.8, max_tokens: int = 300,
+                 n_rounds: int = 4, lbfgs_iter: int = 150, seed: int = SEED, docs=None, verbose: bool = False):
+        super().__init__(K=K, lambda_text=lambda_text, beta_geo=0.0, alpha=0.0, reg=reg, vocab_size=vocab_size,
+                         min_df=min_df, max_df=max_df, max_tokens=max_tokens, n_rounds=n_rounds,
+                         lbfgs_iter=lbfgs_iter, use_time=False, use_geo=False, seed=seed, docs=docs,
+                         verbose=verbose)

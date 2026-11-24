@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đầu vào phương pháp</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Tài liệu tra cứu · <a href="../lessons/0002-dau-vao-cua-cac-phuong-phap.html">Bài 0002</a></p>
+<h1>Đầu vào của các phương pháp</h1>
+<p class="subtitle">Ai ăn gì, dạng nào, từ giai đoạn nào.</p>
+
+<h2>Trục thời gian</h2>
+<p>Huấn luyện: đánh giá có ngày &lt; <b>2019-07-01</b> (CUTOFF). Test: [2019-07-01, 2020-01-01). Validation: huấn luyện &lt; 2019-01-01, target 2019-01 → 2019-06. Văn bản review (30/quán) và popularity cũng chỉ trước CUTOFF. Giờ địa phương New York.</p>
+
+<h2><code>make_split</code> (dataset.py)</h2>
+<ol>
+<li>Huấn luyện = <code>date &lt; CUTOFF</code>; một cặp lặp → giữ bản <b>mới nhất</b>.</li>
+<li>Vũ trụ = quán có ≥ 10 người trong huấn luyện → <b>12.216</b> cột. Không lọc người dùng.</li>
+<li><code>X</code>: số sao, <code>T</code>: ngày từ 1970; cùng mẫu thưa. Kèm <code>item_lat</code>, <code>item_lon</code>.</li>
+<li>Target = [CUTOFF, TEST_END), bản <b>đầu tiên</b> mỗi cặp.</li>
+<li>Relevant (<code>heldout</code>): người có trong X, quán trong vũ trụ, chưa đánh giá trước CUTOFF, ≥ 4★. → 11.774 người (6.271 lạnh), 23.246 cặp.</li>
+</ol>
+
+<h2>Ai ăn gì</h2>
+<table>
+<tr><th>Đầu vào</th><th>ST-HFT</th><th>ST-ALS</th><th>ST-LightGCN</th><th>KB</th></tr>
+<tr><td>Số sao</td><td>Mục tiêu loss + độ tin cậy</td><td>Không (nhị phân); chỉ trong KDE</td><td>≥ 4★ = cạnh; trọng số fold-in</td><td>—</td></tr>
+<tr><td>Ngày</td><td>Huấn luyện + chấm</td><td>Chỉ fold-in</td><td>Chỉ fold-in</td><td>—</td></tr>
+<tr><td>Toạ độ</td><td colspan="3">KDE 2D (mặt phẳng km)</td><td>Bán kính, MAUT</td></tr>
+<tr><td>Văn bản review</td><td>Túi từ → chủ đề</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>Thuộc tính quán</td><td>—</td><td>—</td><td>—</td><td>Cả 16.944 quán, 3 giá trị 1/0/NaN</td></tr>
+<tr><td>Yêu cầu + ngữ cảnh</td><td colspan="3">Chỉ khi lai trên web (lọc)</td><td><code>Constraint</code>, <code>Context</code></td></tr>
+<tr><td>Hồ sơ người dùng</td><td colspan="4">Không ai dùng (D5: ảnh chụp cuối, chứa tương lai)</td></tr>
+</table>
+
+<h2>Trên web: <code>history_timed</code> (service.py:164)</h2>
+<ul>
+<li>Demo: lịch sử Yelp, bị đánh giá web ghi đè; ngày web chặn ở fit_end; \(t_{\text{ref}}\) = fit_end.</li>
+<li>Tài khoản mới: ngày thật; \(t_{\text{ref}}\) = đánh giá mới nhất.</li>
+<li>Quán ngoài 12.216 cột: bỏ qua.</li>
+</ul>
+</main>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" defer></script>
+<script src="../assets/widgets.js" defer></script>
+</body>
+</html>

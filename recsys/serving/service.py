@@ -1,18 +1,20 @@
 """Online recommendation service used by the FastAPI backend.
 
-Loads the artifacts written by :mod:`recsys.serving.build` and serves the algorithms of the project:
+Loads the artifacts written by :mod:`recsys.serving.build` and serves the four methods of the project, an
+evolution in which every step replaces the ranking of the previous one:
 
-* ``st_hft``      spatio-temporal HFT: review-text topics + time-decay + personalised 2D KDE
-                  (:mod:`recsys.models.st_hft`)
-* ``st_als``      spatio-temporal ALS: recency-weighted ALS fold-in + the same 2D KDE (:mod:`recsys.models.st_als`)
-* ``st_lightgcn`` spatio-temporal LightGCN: graph item embeddings, recency-weighted fold-in + 2D KDE
-                  (:mod:`recsys.models.st_lightgcn`)
-* knowledge-based search with constraint relaxation and critiquing (:meth:`RecService.search`)
+1. knowledge-based: constraint filter, minimal relaxations, MAUT ranking, critiquing (:meth:`RecService.search`)
+2. ``item_knn``  Hybrid Item-kNN: the knowledge-based filter, ranked by item-based collaborative filtering
+                 (:mod:`recsys.models.knn`) instead of the hand-weighted MAUT utility
+3. ``hft``       Hybrid HFT: the same filter, ranked by plain HFT (ratings + review-text topics,
+                 :class:`recsys.models.st_hft.HFT`)
+4. ``st_hft``    Hybrid ST-HFT: the same filter, ranked by HFT + time-decay + personalised 2D KDE
+                 (:class:`recsys.models.st_hft.SpatioTemporalHFT`)
 
-The history-based algorithms score a history row (``score_history``): the Yelp history of a sample user,
-overridden by the ratings a visitor gives in the web app, so a guest is personalised without retraining. They are
-served as a hybrid: knowledge-based constraints filter the candidates (required) or slightly boost them (optional),
-the model ranks what is left. The filter is applied online only; training and the offline evaluation do not use it.
+Methods 2-4 score a history row (``score_parts`` -> ``fuse``): the Yelp history of a sample user, overridden by the
+ratings a visitor gives in the web app, so a guest is personalised without retraining. Knowledge-based constraints
+filter the candidates (required) or slightly boost them (optional), the model ranks what is left. The filter is
+applied online only; training and the offline evaluation do not use it.
 """
 
 from __future__ import annotations
@@ -38,39 +40,34 @@ from recsys.models.spatiotemporal import day_of, haversine_km, liked
 ART = ARTIFACTS / "serving"
 
 ALGORITHMS = {
+    "item_knn": {
+        "model": "ItemKNN", "title": "Hybrid Item-kNN",
+        "method": "Lọc ràng buộc tri thức + xếp hạng bằng lọc cộng tác Item-kNN",
+        "description": "Bước xếp hạng MAUT của gợi ý dựa trên tri thức dùng trọng số đặt tay. Ở đây các quán thoả "
+                       "ràng buộc được xếp theo lọc cộng tác Item-kNN: quán càng hay được cùng người ghé với các quán "
+                       "bạn đã đánh giá (cosine giữa hai cột của ma trận người dùng – quán) thì càng được ưu tiên, "
+                       "nên thứ hạng theo gu ăn uống thật của bạn.",
+    },
+    "hft": {
+        "model": "HFT", "title": "Hybrid HFT",
+        "method": "Lọc ràng buộc tri thức + xếp hạng bằng HFT (nhân tố ẩn gắn với chủ đề review)",
+        "description": "Item-kNN chỉ nhìn ma trận số sao thưa, bỏ qua nội dung review. HFT học vector của mỗi quán "
+                       "đồng thời từ số sao và từ văn bản review/tip, nên mỗi quán có từ khoá chủ đề để giải thích "
+                       "gợi ý. Đây là HFT thuần: chưa có suy giảm theo thời gian và chưa dùng vị trí.",
+    },
     "st_hft": {
-        "model": "STHFT", "title": "ST_HFT",
-        "method": "HFT (nhân tố ẩn gắn với chủ đề review) + trọng số suy giảm theo thời gian + KDE 2D theo vị trí",
-        "description": "Chủ đề của mỗi quán được học đồng thời từ số sao và từ nội dung review/tip, nên mỗi quán có "
-                       "từ khoá chủ đề để giải thích gợi ý. Đánh giá gần đây được tin cậy hơn (nửa đời "
-                       f"{ST_SHARED['half_life_days']:.0f} ngày). Điểm cuối cùng trộn điểm dự đoán với mật độ không "
-                       "gian quanh các khu bạn hay ăn (có thể nhiều trung tâm).",
-    },
-    "st_als": {
-        "model": "STALS", "title": "ST_ALS",
-        "method": "ALS trên phản hồi ẩn với độ tin cậy suy giảm theo thời gian + KDE 2D theo vị trí",
-        "description": "Mỗi quán là một vector nhân tố ẩn học bằng ALS trên phản hồi ẩn; khi tính vector của "
-                       "bạn, đánh giá gần đây được tin cậy hơn (nửa đời "
-                       f"{ST_SHARED['half_life_days']:.0f} ngày). Điểm cuối cùng cộng mật độ không gian quanh các khu "
-                       "bạn hay ăn (có thể nhiều trung tâm), nên quán giống gu của bạn và nằm gần nơi bạn hay đến "
-                       "được ưu tiên.",
-    },
-    "st_lightgcn": {
-        "model": "STLightGCN", "title": "ST_LightGCN",
-        "method": "LightGCN (lan truyền nhiều bước trên đồ thị người dùng – quán) + trọng số thời gian + KDE 2D",
-        "description": "Quán được biểu diễn bằng vector học từ đồ thị người dùng – quán qua nhiều bước lan truyền, nên "
-                       "hai quán có chung nhiều người ghé (kể cả gián tiếp) sẽ gần nhau. Vector của bạn là trung bình "
-                       "có trọng số các quán bạn thích, quán gần đây nặng hơn (nửa đời "
-                       f"{ST_SHARED['half_life_days']:.0f} ngày). Điểm cuối cùng cộng mật độ không gian quanh các "
-                       "khu bạn hay ăn.",
+        "model": "STHFT", "title": "Hybrid ST-HFT",
+        "method": "Lọc ràng buộc tri thức + xếp hạng bằng HFT + trọng số suy giảm theo thời gian + KDE 2D theo vị trí",
+        "description": "HFT thuần là mô hình tĩnh. ST-HFT tin cậy đánh giá gần đây hơn (nửa đời "
+                       f"{ST_SHARED['half_life_days']:.0f} ngày) và trộn điểm dự đoán với mật độ không gian quanh các "
+                       "khu bạn hay ăn (KDE 2D, có thể nhiều trung tâm), nên khi bộ lọc rộng, quán hợp gu và gần nơi "
+                       "bạn hay đến được ưu tiên.",
     },
 }
 
-# First explanation line of a history-based recommendation: ``None`` = the topic keywords of the item (ST-HFT);
-# a template = the liked restaurant closest to the item in the model's ``item_vectors`` space (cosine).
-CUES = {"st_hft": None,
-        "st_als": "Gần {name} trong không gian nhân tố ẩn (cos {cos:.2f})",
-        "st_lightgcn": "Cùng cụm trên đồ thị người dùng – quán (LightGCN) với {name} (cos {cos:.2f})"}
+# First explanation line of a history-based recommendation: ``None`` = the topic keywords of the item (HFT, ST-HFT);
+# a template = the liked restaurant most similar to the item in the Item-kNN similarity matrix.
+CUES = {"item_knn": "Giống {name} mà bạn đã đánh giá (độ tương đồng {sim:.2f})", "hft": None, "st_hft": None}
 
 # (max distance to the nearest liked restaurant as a multiple of the KDE bandwidth h, level, label). The level is
 # derived from the same km figure printed on the card, so the two can never contradict each other (a percentile of
@@ -124,9 +121,6 @@ class RecService:
         self.upos = pd.Index(self.split.items)  # column in the CF universe
         self.user_pos = pd.Index(self.split.users)
         self.item_rest_row = self.rpos.get_indexer(self.split.items)
-        # unit item vectors of the models that explain by cosine (ST-ALS factors, ST-LightGCN embeddings)
-        self.unit = {name: V / (np.linalg.norm(V, axis=1, keepdims=True) + 1e-9)
-                     for name, m in self.models.items() if (V := getattr(m, "item_vectors", None)) is not None}
 
     @classmethod
     def load(cls, art_dir: Path = ART) -> RecService:
@@ -267,22 +261,26 @@ class RecService:
 
     def _history_card(self, algo: str, j: int, req: Request, score: float, pref: float, dens: np.ndarray,
                       H: sp.csr_matrix) -> dict:
-        """Card of a history-based recommendation: the algorithm's cue (:data:`CUES`) and the spatial context."""
-        name = ALGORITHMS[algo]["model"]
-        m = self.models[name]
-        area = self._area_fit(m.xy, j, dens, H, m.h)
-        where = f"{area['label']} · cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km"
+        """Card of a history-based recommendation: the algorithm's cue (:data:`CUES`), and for the model with a
+        spatial part (ST-HFT) the area fit."""
+        m = self.models[ALGORITHMS[algo]["model"]]
         extra = {}
-        if CUES[algo] is None:  # ST-HFT: topic keywords; ``pref`` is the predicted number of stars
+        if CUES[algo] is None:  # HFT / ST-HFT: topic keywords; ``pref`` is the predicted number of stars
             topic = m.get_item_topics(j)
-            reasons = ["Chủ đề: " + ", ".join(topic["words"]), f"{where} · dự đoán {np.clip(pref, 1, 5):.1f}★"]
+            reasons = ["Chủ đề: " + ", ".join(topic["words"]), f"Dự đoán {np.clip(pref, 1, 5):.1f}★"]
             extra["topics"] = topic["words"]
-        else:
+        else:  # Item-kNN: the liked restaurant with the largest similarity to the item
             ref = self._liked(H)
-            sims = self.unit[name][ref] @ self.unit[name][j]
+            sims = np.asarray(m.S[ref, j].todense()).ravel()
             o = int(np.argmax(sims))
-            reasons = [CUES[algo].format(name=self._name(ref[o]), cos=sims[o]), where]
-        return self.card(self.item_rest_row[j], req, score, reasons) | extra | {"area_fit": area}
+            reasons = [CUES[algo].format(name=self._name(ref[o]), sim=sims[o]) if sims[o] > 0
+                       else "Không có quán tương tự trong lịch sử của bạn"]
+        if getattr(m, "use_geo", False) and m.beta_geo > 0:
+            area = self._area_fit(m.xy, j, dens, H, m.h)
+            where = f"{area['label']} · cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km"
+            reasons[-1] = f"{where} · {reasons[-1]}"
+            extra["area_fit"] = area
+        return self.card(self.item_rest_row[j], req, score, reasons) | extra
 
     @staticmethod
     def _liked(H: sp.csr_matrix) -> np.ndarray:
@@ -333,14 +331,11 @@ class RecService:
         j = self.upos.get_indexer([business_id])[0]
         if j < 0:
             return []
-        unit = self.unit["STLightGCN"]
-        sims = unit @ unit[j]  # graph embeddings: restaurants liked by the same people
-        sims[j] = -np.inf
         items = []
-        for jj in np.argsort(-sims, kind="stable")[:k * 2]:
+        for jj, w in self.models["ItemKNN"].neighbours(int(j), n=k * 2):  # reviewed by the same people
             rr = self.item_rest_row[jj]
             if self.rest.is_open.iloc[rr]:
-                items.append(self.card(rr, req, float(sims[jj]), [f"LightGCN cos {sims[jj]:.2f}"]))
+                items.append(self.card(rr, req, w, [f"Item-kNN: độ tương đồng {w:.2f}"]))
         return items[:k]
 
     def detail(self, business_id: str, req: Request) -> dict:

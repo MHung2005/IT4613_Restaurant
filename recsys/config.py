@@ -31,8 +31,7 @@ SEED = 42
 CUTOFF = "2019-07-01"
 TEST_END = "2020-01-01"
 
-# Time-decay, KDE and fusion weight shared by the three spatio-temporal models (recsys/models/spatiotemporal.py), so
-# ST-HFT, ST-ALS and ST-LightGCN differ only in their preference part.
+# Time-decay, KDE and fusion weight of the spatio-temporal scoring (recsys/models/spatiotemporal.py) used by ST-HFT.
 ST_SHARED = {
     "half_life_days": 365.0,  # H of the time-decay weight exp(-ln2/H * dt)
     "kde_bandwidth_km": 1.5,  # h of the Gaussian kernel

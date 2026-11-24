@@ -1,8 +1,10 @@
 """Offline evaluation of the history-based recommenders and the report ``docs/RESULTS.md``.
 
 Protocol (D4): fit on every interaction before ``CUTOFF``, rank the whole universe for each user and
-compare with the restaurants they reviewed >= 4 stars in ``[CUTOFF, TEST_END)``. The knowledge-based
-recommender is not evaluated here: it answers explicit requirements, not a user's history.
+compare with the restaurants they reviewed >= 4 stars in ``[CUTOFF, TEST_END)``. The models are the ranking steps
+of the evolution of the project: Popularity (baseline) -> Item-kNN -> HFT -> ST-HFT. The knowledge-based recommender
+(and the knowledge-based filter of the hybrids) is not evaluated here: it answers explicit requirements, not a
+user's history.
 
 Usage: ``python -m recsys.experiments.run``
 """
@@ -23,15 +25,14 @@ from recsys.eval.protocol import Evaluator
 from recsys.models.kb import category_vectors
 from recsys.models.registry import PARAMS, build
 from recsys.models.spatiotemporal import day_of
-from recsys.models.st_hft import SpatioTemporalHFT
+from recsys.models.st_hft import HFT, SpatioTemporalHFT
 
 ALGORITHMS = {"Popularity": "Phổ biến nhất (baseline)",
-              "STHFT": "HFT không-thời gian (ST-HFT)",
-              "STALS": "ALS không-thời gian (ST-ALS)",
-              "LightGCN": "LightGCN (vector quán + fold-in trung bình)",
-              "STLightGCN": "LightGCN không-thời gian (ST-LightGCN)"}
+              "ItemKNN": "Lọc cộng tác Item-kNN (PP 2)",
+              "HFT": "HFT thuần (PP 3)",
+              "STHFT": "HFT không-thời gian ST-HFT (PP 4)"}
 ABLATION = {
-    "hft": "HFT (MSE không trọng số)",
+    "hft": "HFT thuần (MSE không trọng số)",
     "hft_conf": "HFT + trọng số tin cậy",
     "hft_time": "HFT + trọng số tin cậy + Time-Decay",
     "full": "ST-HFT (đầy đủ, + KDE 2D)",
@@ -65,27 +66,24 @@ def main() -> None:
     ev = Evaluator(split, item_vecs=cats)
     summary = ev.summary()
     log(f"split {split.X.shape}, eval {summary}")
-    rows, ablation, per_user = [], [], {}  # per_user: model name -> per-user metric frame
+    rows, per_user, fitted = [], {}, {}  # per_user: model name -> per-user metric frame
     for name in PARAMS:
         t0 = time.time()
         m = build(name).fit(split)
         fit_s = time.time() - t0
         r, per_user[name] = ev.evaluate(m, name)
         r["fit_s"] = fit_s
-        if name == "STHFT":
+        if isinstance(m, SpatioTemporalHFT):  # HFT and ST-HFT predict stars
             r |= rating_errors(m, split)
             r["fit_log"] = json.dumps(m.fit_log)
-            ablation, abl_users = run_ablation(split, ev, m)
-            per_user["hft"] = abl_users["hft"]
+            fitted[name] = m
+        if name == "STHFT":
             (RESULTS / "st_hft_fit_log.json").write_text(json.dumps(m.fit_log, indent=2))
         rows.append(r)
-        if name == "STLightGCN":  # standalone LightGCN: same embeddings, uniform weights, no stars, no KDE
-            r0, per_user["LightGCN"] = ev.evaluate(m.variant(use_time=False, use_geo=False, use_stars=False),
-                                                   "LightGCN")
-            r0["fit_s"] = fit_s
-            rows.append(r0)
         log(f"{name}: ndcg@10={r['ndcg@10']:.4f} recall@20={r['recall@20']:.4f} (fit {fit_s:.0f}s)")
-    df = pd.DataFrame(rows).sort_values("ndcg@10", ascending=False)
+    ablation = run_ablation(split, ev, fitted["HFT"], fitted["STHFT"])
+    order = {name: n for n, name in enumerate(PARAMS)}  # the order of the evolution, not of the scores
+    df = pd.DataFrame(rows).sort_values("model", key=lambda c: c.map(order))
     df.drop(columns=["fit_log"], errors="ignore").to_csv(RESULTS / "test_main.csv", index=False)
     signif = significance_table(per_user)
     signif.to_csv(RESULTS / "significance.csv", index=False)
@@ -94,8 +92,9 @@ def main() -> None:
     write_report(df, summary, pd.DataFrame(ablation), signif)
 
 
-# (model, baseline) pairs of the paired bootstrap on per-user NDCG@10; names are keys of ``per_user``
-SIGNIFICANCE_PAIRS = [("STLightGCN", "LightGCN"), ("STHFT", "hft"), ("STALS", "Popularity")]
+# (model, baseline) pairs of the paired bootstrap on per-user NDCG@10; names are keys of ``per_user``: every step of
+# the evolution against the previous one, and ST-HFT against Item-kNN
+SIGNIFICANCE_PAIRS = [("ItemKNN", "Popularity"), ("HFT", "ItemKNN"), ("STHFT", "HFT"), ("STHFT", "ItemKNN")]
 
 
 def significance_table(per_user: dict[str, pd.DataFrame], n_boot: int = 1000) -> pd.DataFrame:
@@ -104,24 +103,47 @@ def significance_table(per_user: dict[str, pd.DataFrame], n_boot: int = 1000) ->
     for a, b in SIGNIFICANCE_PAIRS:
         if a in per_user and b in per_user:
             res = paired_bootstrap(per_user[a]["ndcg@10"].to_numpy(), per_user[b]["ndcg@10"].to_numpy(), n_boot, SEED)
-            label = {**ALGORITHMS, **ABLATION}
-            rows.append({"model": label.get(a, a), "baseline": label.get(b, b), **res})
+            rows.append({"model": ALGORITHMS[a], "baseline": ALGORITHMS[b], **res})
     return pd.DataFrame(rows)
 
 
-def run_ablation(split, ev, full: SpatioTemporalHFT) -> tuple[list[dict], dict[str, pd.DataFrame]]:
-    """Four variants, each adding one component to the previous one. The full model and the time-decay variant
-    share the same fitted parameters (the KDE only changes the scoring); the other two are refitted."""
-    plain = build("STHFT", alpha=0.0, use_time=False, use_geo=False).fit(split)  # c = 1: unweighted MSE
+def run_ablation(split, ev, plain: HFT, full: SpatioTemporalHFT) -> list[dict]:
+    """From HFT (method 3) to ST-HFT (method 4), each row adding one component to the previous one. HFT and ST-HFT
+    are the fitted models of the main table; the full model and the time-decay variant share the same fitted
+    parameters (the KDE only changes the scoring); the confidence-weight variant is refitted."""
     conf = build("STHFT", use_time=False, use_geo=False).fit(split)
     variants = {"hft": plain, "hft_conf": conf, "hft_time": full.variant(use_geo=False), "full": full}
-    rows, frames = [], {}
+    rows = []
     for key, m in variants.items():
-        r, frames[key] = ev.evaluate(m, ABLATION[key])
+        r, _ = ev.evaluate(m, ABLATION[key])
         r |= rating_errors(m, split)
         rows.append(r)
         log(f"ablation {ABLATION[key]}: ndcg@10={r['ndcg@10']:.4f} rmse={r['rmse']:.4f}")
-    return rows, frames
+    return rows
+
+
+def reading_notes(df: pd.DataFrame) -> str:
+    """Comparisons of consecutive steps of the evolution, written from the numbers (no claim is hard-coded)."""
+    r = df.set_index("model")
+    if not {"Popularity", "ItemKNN", "HFT", "STHFT"} <= set(r.index):
+        return ""
+
+    def cmp(a: str, b: str, col: str = "ndcg@10") -> str:
+        x, y = r.at[a, col], r.at[b, col]
+        return f"{'cao hơn' if x > y else 'thấp hơn'} ({x:.4f} so với {y:.4f})"
+
+    return "\n".join([
+        f"- **Item-kNN so với Phổ biến nhất**: NDCG@10 {cmp('ItemKNN', 'Popularity')}; cá nhân hoá theo lịch sử "
+        f"thay cho một danh sách chung (coverage@10 {r.at['ItemKNN', 'coverage@10']:.3f} so với "
+        f"{r.at['Popularity', 'coverage@10']:.3f}).",
+        f"- **HFT so với Item-kNN**: NDCG@10 {cmp('HFT', 'ItemKNN')}. HFT tối ưu sai số số sao (RMSE "
+        f"{r.at['HFT', 'rmse']:.3f}) chứ không tối ưu thứ hạng, nên điểm xếp hạng không chắc tăng; cái HFT thêm vào là "
+        "thông tin từ review (chủ đề giải thích được từng gợi ý) và dự đoán số sao.",
+        f"- **ST-HFT so với HFT**: NDCG@10 {cmp('STHFT', 'HFT')}; bảng ablation bên dưới tách phần đóng góp của trọng "
+        "số tin cậy, Time-Decay và KDE 2D.",
+        f"- **ST-HFT so với Item-kNN**: NDCG@10 {cmp('STHFT', 'ItemKNN')}; user lạnh "
+        f"{cmp('STHFT', 'ItemKNN', 'ndcg@10_cold')}, user ấm {cmp('STHFT', 'ItemKNN', 'ndcg@10_warm')}.",
+    ])
 
 
 def write_report(df: pd.DataFrame, summary: dict, ablation: pd.DataFrame | None = None,
@@ -147,6 +169,7 @@ def render_report(df: pd.DataFrame, summary: dict, ablation: pd.DataFrame | None
                "từng user; khoảng tin cậy 95% theo phân vị, p hai phía:\n\n"
                + signif.rename(columns={"delta": "Δ ndcg@10", "ci_low": "CI 95% dưới", "ci_high": "CI 95% trên",
                                         "p": "p (hai phía)"}).to_markdown(index=False, floatfmt=".4f") + "\n")
+    notes = reading_notes(df)
     params = "\n".join(f"- **{ALGORITHMS[k]}**: `{json.dumps(v)}`" for k, v in PARAMS.items())
     return f"""# Kết quả thực nghiệm
 
@@ -158,20 +181,20 @@ Xếp hạng trên toàn bộ {summary['items']:,} quán của tập huấn luy�
 Số user được đánh giá: {summary['users']:,} (trong đó {summary['cold_users']:,} user lạnh có ≤ 4 tương tác),
 {summary['relevant_pairs']:,} cặp relevant.
 
-Gợi ý dựa trên tri thức không có trong bảng: thuật toán này trả lời theo yêu cầu (ràng buộc) người dùng nhập
-vào chứ không dựa trên lịch sử, nên không đánh giá được theo giao thức này.
+Gợi ý dựa trên tri thức thuần (PP 1) không có trong bảng: thuật toán này trả lời theo yêu cầu (ràng buộc) người
+dùng nhập vào chứ không dựa trên lịch sử, nên không đánh giá được theo giao thức này. Ba bản lai (PP 2–4) dùng bộ lọc
+tri thức đó rồi xếp hạng bằng mô hình; bảng dưới đo riêng bước xếp hạng, trên toàn bộ quán (không có bộ lọc).
 
 {table}
 
-RMSE/MAE chỉ có ở các mô hình dự đoán số sao (ST-HFT); các mô hình còn lại xếp hạng theo điểm không phải số sao.
-RMSE của ST-HFT cao hơn mô hình chỉ có bias vì trọng số tin cậy c = 1 + α·|r − pivot| ưu tiên xếp hạng và đẩy dự
-đoán ra hai cực; xem dòng "HFT (MSE không trọng số)" của bảng ablation để biết RMSE của HFT thuần.
+RMSE/MAE chỉ có ở các mô hình dự đoán số sao (HFT, ST-HFT); Phổ biến nhất và Item-kNN xếp hạng theo điểm không phải
+số sao. RMSE của ST-HFT cao hơn HFT thuần vì trọng số tin cậy c = 1 + α·|r − pivot| ưu tiên xếp hạng và đẩy dự đoán
+ra hai cực.
 
-Cách đọc các dòng không-thời-gian: ST-ALS dùng vector quán của ALS trên phản hồi ẩn và luôn tính vector người dùng
-bằng fold-in có trọng số thời gian. Dòng LightGCN là vector quán của đồ thị cộng với vector
-người dùng là trung bình có chuẩn hoá của các quán đã thích (fold-in, không phải vector người dùng học qua lan truyền
-như LightGCN gốc, He et al. 2020), không dùng số sao, thời gian và vị trí; ST-LightGCN thêm cả ba. Cả ba mô hình
-ST trộn điểm dạng (1 − β)·z(điểm ưa thích) + β·z(log KDE) với cùng β.
+Cách đọc theo trục tiến hoá (mỗi phương pháp thay bước xếp hạng của phương pháp trước; bộ lọc tri thức giống nhau ở
+cả ba bản lai nên không đổi kết quả của bảng này):
+
+{notes}
 {abl}{sig}
 Siêu tham số:
 

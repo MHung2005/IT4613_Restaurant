@@ -4,9 +4,8 @@ import os
 import sys
 import time
 
-# implicit's ALS/BPR are parallelised internally and recommend single-threaded BLAS. Set it via the
-# environment (before numpy loads BLAS) because threadpoolctl cannot load DLLs from non-ASCII paths
-# on Windows, e.g. ".../Hệ gợi ý/...".
+# Single-threaded BLAS, set via the environment (before numpy loads BLAS) rather than with threadpoolctl,
+# which cannot load DLLs from non-ASCII paths on Windows, e.g. ".../Hệ gợi ý/...".
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 

@@ -67,7 +67,7 @@ export default function Register() {
       <h1 className="text-3xl font-extrabold tracking-tight">Đăng ký tài khoản</h1>
       <p className="mt-2 text-[15px] text-muted">
         Các câu trả lời dưới đây là dữ liệu đầu vào để gợi ý cho bạn ngay từ lần đầu: sở thích dùng cho gợi ý dựa trên tri thức,
-        các quán bạn chấm là lịch sử cho ba mô hình không-thời gian (ST_HFT, ST_ALS, ST_LightGCN).
+        các quán bạn chấm là lịch sử cho ba phương pháp lai (Item-kNN, HFT, ST-HFT).
       </p>
       <ol className="mt-5 flex gap-2 text-sm" aria-label="Các bước">
         {STEPS.map((s, i) => (

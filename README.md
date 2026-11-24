@@ -1,15 +1,18 @@
 # Ăn gì ở Philly — Hệ gợi ý nhà hàng trên Yelp Open Dataset
 
 Đồ án môn **Hệ gợi ý (IT4613)**, SOICT – HUST. Website gợi ý nhà hàng tại vùng đô thị Philadelphia với
-4 thuật toán (dựa trên tri thức + 3 mô hình không-thời gian đề xuất: ST-HFT, ST-ALS, ST-LightGCN), chọn qua thanh
-điều hướng:
+4 phương pháp xếp thành một trục tiến hoá (Evolutionary Hybrid Framework): mỗi bước giữ bộ lọc ràng buộc tri thức và
+thay bước xếp hạng của bước trước. Chọn qua thanh điều hướng:
 
-| Tab | Thuật toán | Cài đặt |
-|---|---|---|
-| ST_HFT (đề xuất) | HFT item-topics (nhân tố ẩn gắn với chủ đề review) + Time-Decay + KDE 2D theo vị trí; fold-in dạng đóng | `recsys/models/st_hft.py` |
-| ST_ALS (đề xuất) | ALS với độ tin cậy suy giảm theo thời gian (fold-in dạng đóng) + KDE 2D theo vị trí, vector quán học bằng ALS trên phản hồi ẩn | `recsys/models/st_als.py` |
-| ST_LightGCN (đề xuất) | LightGCN huấn luyện bằng BPR (NumPy/SciPy) + fold-in trung bình có trọng số thời gian + KDE 2D theo vị trí | `recsys/models/st_lightgcn.py` |
-| Dựa trên tri thức | Lọc ràng buộc, xếp hạng MAUT, nới lỏng tối thiểu, critiquing | `recsys/models/kb.py` |
+| Tab | Phương pháp | Động lực | Cài đặt |
+|---|---|---|---|
+| 1 · Dựa trên tri thức | Lọc ràng buộc 3 giá trị → nới lỏng tối thiểu → xếp hạng MAUT → critiquing | người dùng mới có nhu cầu tường minh | `recsys/models/kb.py` |
+| 2 · Hybrid Item-kNN | Lọc ràng buộc tri thức → xếp hạng bằng Item-kNN (cosine giữa các quán, shrinkage) | MAUT dùng trọng số đặt tay; Item-kNN cá nhân hoá theo lịch sử | `recsys/models/knn.py` |
+| 3 · Hybrid HFT | Lọc ràng buộc tri thức → xếp hạng bằng HFT thuần (MF + chủ đề review, MSE không trọng số) | Item-kNN bỏ qua nội dung review | `recsys/models/st_hft.py` (`HFT`) |
+| 4 · Hybrid ST-HFT | Lọc ràng buộc tri thức → xếp hạng bằng HFT + trọng số tin cậy + Time-Decay + KDE 2D (trộn z-score) | HFT là mô hình tĩnh, không biết thói quen theo thời gian và vị trí | `recsys/models/st_hft.py` (`SpatioTemporalHFT`) |
+
+Ở các bản lai (2–4), ràng buộc bắt buộc lọc ứng viên, ràng buộc tuỳ chọn cộng thêm một chút điểm; còn ít hơn 5 kết quả
+thì vẫn dùng nới lỏng tối thiểu của tri thức.
 
 Chỉ khách hàng đã **đăng ký và đăng nhập** mới xem được gợi ý. Form đăng ký gồm 3 bước và là dữ liệu đầu vào
 để gợi ý ngay cho khách hàng mới:
@@ -17,8 +20,8 @@ Chỉ khách hàng đã **đăng ký và đăng nhập** mới xem được gợ
 1. **Tài khoản**: họ tên, email, mật khẩu.
 2. **Sở thích**: khu vực hay ăn và bán kính tối đa, loại món yêu thích (bắt buộc), ngân sách, tiện ích quan tâm,
    không khí, bữa ăn → điều kiện mặc định của gợi ý dựa trên tri thức và vị trí khi tính khoảng cách.
-3. **Chấm điểm quán**: chấm ít nhất 3 quán (gợi ý theo khu vực + loại món vừa chọn) → lịch sử cho các mô hình không-thời gian
-   (fold-in, không cần huấn luyện lại).
+3. **Chấm điểm quán**: chấm ít nhất 3 quán (gợi ý theo khu vực + loại món vừa chọn) → lịch sử cho 3 phương pháp lai
+   (Item-kNN dùng trực tiếp; HFT, ST-HFT fold-in, không cần huấn luyện lại).
 
 Tài khoản và đánh giá lưu trong `data/app.db` (SQLite, tự tạo khi chạy; tách riêng khỏi 4 bảng dữ liệu Yelp).
 Trang đăng nhập cũng cho phép mở tài khoản demo của một người dùng Yelp thật (lịch sử Yelp trước mốc).
@@ -58,7 +61,7 @@ Mở http://localhost:8000 (tài liệu API: http://localhost:8000/docs). Hoặc
 
 ### Kịch bản dùng thử
 
-1. Mở trang bất kỳ → bị chuyển tới **Đăng nhập**. Bấm **Đăng ký**, điền form 3 bước → vào thẳng tab ST_HFT
+1. Mở trang bất kỳ → bị chuyển tới **Đăng nhập**. Bấm **Đăng ký**, điền form 3 bước → vào thẳng tab Hybrid ST-HFT
    với gợi ý dựa trên các quán vừa chấm; tab tri thức đã điền sẵn sở thích đã khai báo.
 2. Chấm thêm quán ở bất kỳ danh sách nào hoặc ở trang **Hồ sơ** → 3 tab dựa trên lịch sử thay đổi ngay.
 3. Đăng xuất, chọn một **người dùng Yelp mẫu** ở trang đăng nhập: quán tô xanh là quán user đó **thực sự đến và chấm
@@ -87,14 +90,14 @@ Có `Makefile` cho các bước trên (`make data`, `make experiments`, `make se
 recsys/
   config.py              đường dẫn 4 bảng, mốc thời gian, ngưỡng
   data/etl.py            JSON gốc -> 4 bảng; parsing.py: parser attributes/hours; dataset.py: chia tập theo thời gian
-  models/                base (+ baseline Popularity), st_hft, st_als, st_lightgcn, spatiotemporal (thời gian/KDE/trộn điểm dùng chung cho 3 mô hình ST), registry (siêu tham số PARAMS + build), kb (tri thức, kèm độ tương đồng loại món cho trang quán và critiquing)
+  models/                base (+ baseline Popularity), knn (Item-kNN), st_hft (HFT thuần và ST-HFT), spatiotemporal (thời gian/KDE/trộn điểm của ST-HFT), registry (siêu tham số PARAMS + build), kb (tri thức, kèm độ tương đồng loại món cho trang quán và critiquing)
   eval/                  metric + giao thức xếp hạng trên toàn bộ catalog
   experiments/run.py     đánh giá các thuật toán dựa trên lịch sử, sinh docs/RESULTS.md
   serving/               build.py (huấn luyện mô hình cho web), service.py (logic gợi ý trực tuyến)
 backend/app/             FastAPI: main.py (REST API, phục vụ giao diện đã build), auth.py (mật khẩu PBKDF2,
                          token ký HMAC), db.py (SQLite: tài khoản, câu trả lời form đăng ký, đánh giá)
 frontend/                React + TypeScript + Vite + Tailwind + Leaflet
-tests/                   pytest cho metric, parser, Item-kNN, knowledge-based, mật khẩu/token
+tests/                   pytest cho metric, parser, Item-kNN, HFT/ST-HFT, gợi ý lai, knowledge-based, mật khẩu/token
 ```
 
 ## 5. Thư viện và dữ liệu bên ngoài
@@ -103,13 +106,12 @@ tests/                   pytest cho metric, parser, Item-kNN, knowledge-based, m
 |---|---|---|
 | Yelp Open Dataset | dữ liệu (chỉ dùng cho học thuật, theo Dataset User Agreement) | Yelp ToS |
 | DuckDB, pandas, PyArrow, NumPy, SciPy | ETL, ma trận thưa | MIT / BSD / Apache-2.0 |
-| scikit-learn | đếm từ và LDA khởi tạo chủ đề cho ST-HFT | BSD-3 |
-| implicit | huấn luyện vector quán ALS cho ST-ALS | MIT |
+| scikit-learn | đếm từ và LDA khởi tạo chủ đề cho HFT/ST-HFT | BSD-3 |
 | FastAPI, Uvicorn | backend | MIT / BSD |
 | React, React Router, Vite, Tailwind CSS, Leaflet, react-leaflet | frontend | MIT / BSD-2 (Leaflet) |
 | OpenStreetMap tiles, font Be Vietnam Pro | bản đồ, giao diện | ODbL / OFL |
 
-**Tự cài đặt**: ST-HFT, LightGCN (BPR), fold-in người dùng mới có trọng số thời gian, KDE 2D, engine knowledge-based (lọc ràng buộc, nới lỏng tối thiểu, MAUT, critiquing), toàn bộ metric
+**Tự cài đặt**: Item-kNN, HFT và ST-HFT, fold-in người dùng mới có trọng số thời gian, KDE 2D, engine knowledge-based (lọc ràng buộc, nới lỏng tối thiểu, MAUT, critiquing), toàn bộ metric
 và giao thức đánh giá.
 
 ## 6. Ghi chú

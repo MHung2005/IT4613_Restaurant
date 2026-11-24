@@ -209,3 +209,98 @@ def test_hft_is_not_degenerate(model):
     bias_only = model.mu + bu[0] + model.b_i
     assert np.std(pred - bias_only) > 0.05  # U . V_i varies over the items: not a bias-only model
     assert np.std(model.V @ Ux[0]) > 0.05
+
+
+# ---------------------------------------------------------------------------------------------- plain HFT (method 3)
+@pytest.fixture(scope="module")
+def plain():
+    from recsys.models.st_hft import HFT
+
+    split, docs = synthetic()
+    return HFT(K=4, docs=docs, min_df=2, n_rounds=3, lbfgs_iter=40, reg=1.0).fit(split)
+
+
+def test_plain_hft_is_unweighted_static_and_without_kde(plain):
+    from recsys.models.spatiotemporal import unseen_mask, zscore
+
+    assert plain.alpha == 0 and not plain.use_time and not plain.use_geo
+    c = plain.confidence(np.array([1.0, 3.0, 5.0]), plain.time_weight(np.array([0.0, 100.0, 900.0])))
+    np.testing.assert_array_equal(c, np.ones(3))
+    H = sp.csr_matrix(np.array([[5 if i in (20, 21, 22) else 0 for i in range(N_ITEMS)]], dtype=np.float32))
+    old = sp.csr_matrix(H.multiply(CUTOFF_DAY - 1500))
+    new = sp.csr_matrix(H.multiply(CUTOFF_DAY))
+    # the review times change nothing and there is no spatial part: score = z(predicted stars)
+    np.testing.assert_allclose(plain.score_history(H, old, CUTOFF_DAY), plain.score_history(H, new, CUTOFF_DAY))
+    parts = plain.score_parts(H, new, CUTOFF_DAY)
+    assert not parts.has_geo.any()
+    expected = zscore(plain.predict_ratings(H, new, CUTOFF_DAY), unseen_mask(H))
+    np.testing.assert_allclose(plain.score_history(H, new, CUTOFF_DAY), expected, atol=1e-5)
+    assert plain.theta.max(1).mean() > 1.5 / plain.K  # the topics did not collapse
+
+
+def test_fuse_matches_the_st_hft_formula(model):
+    """Same pref / log_kde -> the convex combination of ST-HFT; a row without coordinates is just z(pref)."""
+    from recsys.models.spatiotemporal import KDE_EPS, ScoreParts, zscore
+
+    rng = np.random.default_rng(3)
+    pref = rng.normal(size=(2, N_ITEMS)).astype(np.float32)
+    log_kde = np.stack([rng.normal(-5, 3, N_ITEMS), np.full(N_ITEMS, np.log(KDE_EPS))]).astype(np.float32)
+    H = sp.csr_matrix(np.array([[0, 5] + [0] * (N_ITEMS - 2), [5] + [0] * (N_ITEMS - 1)], dtype=np.float32))
+    unseen = np.ones((2, N_ITEMS), dtype=bool)
+    unseen[0, 1] = unseen[1, 0] = False
+    parts = ScoreParts(pref, log_kde, np.exp(log_kde), np.array([True, False]))
+    beta = np.array([model.beta_geo, 0.0])[:, None]
+    expected = (1 - beta) * zscore(pref, unseen) + beta * zscore(log_kde, unseen)
+    np.testing.assert_allclose(model.fuse(parts, H), expected, atol=1e-5)
+    np.testing.assert_allclose(model.fuse(parts, H)[1], zscore(pref, unseen)[1], atol=1e-5)
+
+
+def test_area_fit_level_follows_distance_in_bandwidth_units(model):
+    from recsys.serving.service import RecService
+
+    H = sp.csr_matrix(np.array([[5 if i in (0, 3, 25) else 0 for i in range(N_ITEMS)]], dtype=np.float32))
+    dens = model.kde(H)[0][0]
+    h = 0.15  # small bandwidth so that all three levels occur among the synthetic items
+    levels = set()
+    for j in range(N_ITEMS):
+        area = RecService._area_fit(model.xy, j, dens, H, h)
+        assert 0.0 <= area["percentile"] <= 1.0
+        levels.add(area["level"])
+        if area["level"] == "high":
+            assert area["km_to_usual"] <= h + 0.005  # km is rounded to 2 decimals
+        if area["level"] == "low":
+            assert area["km_to_usual"] > 2 * h - 0.005
+    assert RecService._area_fit(model.xy, 25, dens, H, 1e-9) == RecService._area_fit(model.xy, 25, dens, H, 1e-9)
+    assert RecService._area_fit(model.xy, 25, dens, H, 1e-9)["km_to_usual"] == 0.0  # a liked place: 0 km
+    assert RecService._area_fit(model.xy, 25, dens, H, 1e-9)["level"] == "high"  # 0 km is "high" whatever h is
+    assert {"high", "low"} <= levels
+
+
+def test_hft_endpoint_explains_with_topics_without_area(plain, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from backend.app import db as appdb
+    from backend.app import main
+    from backend.app.auth import make_token
+    from recsys.serving.service import RecService
+
+    svc = _fake_service(plain.variant())
+    svc = RecService(svc.split, {"HFT": plain.variant()}, svc.rest)
+    monkeypatch.setattr(appdb, "DB_PATH", tmp_path / "app.db")
+    appdb.init_db()
+    with appdb.sqlite3.connect(appdb.DB_PATH) as con:
+        con.row_factory = appdb.sqlite3.Row
+        aid = appdb.create_account(con, "a@b.c", "A", "x", {})
+        for i in (20, 21, 22):
+            appdb.set_rating(con, aid, str(i), 5.0)
+    monkeypatch.setitem(main.STATE, "svc", svc)
+    client = TestClient(main.app)
+    headers = {"Authorization": f"Bearer {make_token(aid)}"}
+
+    r = client.post("/api/recommend/hft", json={"k": 6}, headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["algorithm"] == "hft" and body["title"] == "Hybrid HFT" and len(body["items"]) == 6
+    first = body["items"][0]
+    assert first["topics"] and first["reasons"][0].startswith("Chủ đề") and "area_fit" not in first
+    assert first["reasons"][1].startswith("Dự đoán")

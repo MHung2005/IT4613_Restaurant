@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bảng thuật ngữ</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Tài liệu tra cứu</p>
+<h1>Bảng thuật ngữ</h1>
+<p class="subtitle">Dùng thống nhất trong mọi bài học. Bổ sung dần sau mỗi bài.</p>
+
+<table>
+<tr><th>Thuật ngữ (dùng trong bài)</th><th>Tiếng Anh / trong code</th><th>Nghĩa trong dự án này</th></tr>
+<tr><td>Vũ trụ quán (CF universe)</td><td><code>split.items</code></td><td>12.216 quán có ≥ 10 người dùng trước cutoff; mọi mô hình lịch sử chấm điểm trên đúng tập này.</td></tr>
+<tr><td>Mốc cắt (cutoff)</td><td><code>CUTOFF = 2019-07-01</code>, <code>split.fit_end</code></td><td>Mô hình chỉ học từ dữ liệu trước mốc này; giai đoạn test là 2019-07-01 → 2020-01-01.</td></tr>
+<tr><td>Đánh giá (rating)</td><td><code>X[u, i]</code> = số sao, <code>T[u, i]</code> = ngày</td><td>Phần <em>số</em>: một cặp người–quán với số sao 1–5 và ngày. Mọi mô hình đều dùng.</td></tr>
+<tr><td>Review</td><td><code>item_text.review_doc</code>, <code>tip_doc</code></td><td>Phần <em>văn bản</em>. Chỉ ST-HFT đọc, gộp theo quán (30 review + 30 tip mới nhất trước cutoff).</td></tr>
+<tr><td>Thực nghiệm offline (evaluation)</td><td><code>Evaluator</code></td><td>Đo chất lượng mô hình trên giai đoạn test. Không gọi là "đánh giá" để khỏi lẫn với rating.</td></tr>
+<tr><td>Lịch sử (history)</td><td><code>H</code> (CSR, giá trị = số sao), <code>T</code> (ngày đánh giá)</td><td>Các quán một người đã đánh giá. <code>T</code> cùng mẫu thưa với <code>H</code>.</td></tr>
+<tr><td>Thời điểm tham chiếu</td><td><code>t_ref</code></td><td>"Hôm nay" của time-decay. Offline = <code>fit_end</code>.</td></tr>
+<tr><td>Trọng số thời gian (time-decay)</td><td><code>decay_weight</code>, <code>w_time</code></td><td>\(\exp(-\tfrac{\ln 2}{H}\Delta t)\); H = 365 ngày là chu kỳ bán rã.</td></tr>
+<tr><td>Quán đã thích</td><td><code>liked()</code>, <code>LIKE_THRESHOLD = 4</code></td><td>Đánh giá ≥ 4★. Nếu không có quán nào ≥ 4★ thì lấy tất cả.</td></tr>
+<tr><td>KDE 2D cá nhân hoá</td><td><code>kde_density</code>, <code>p_KDE</code></td><td>Mật độ "khu vực ăn quen" của một người, đặt hạt nhân Gauss tại các quán đã thích.</td></tr>
+<tr><td>Băng thông (bandwidth)</td><td><code>h = kde_bandwidth_km = 1.5</code></td><td>Độ rộng của hạt nhân Gauss, tính bằng km.</td></tr>
+<tr><td>Điểm ưa thích (preference)</td><td><code>_preference</code>, <code>pref</code></td><td>Phần riêng của mỗi mô hình: ST-HFT = số sao dự đoán; ST-ALS, ST-LightGCN = tích vô hướng.</td></tr>
+<tr><td>Chuẩn hoá z (z-score)</td><td><code>zscore(S, mask)</code></td><td>Trừ trung bình, chia độ lệch chuẩn, theo từng người, chỉ trên quán chưa xem.</td></tr>
+<tr><td>Trộn điểm (fusion)</td><td><code>fuse</code>, <code>beta_geo = 0.25</code></td><td>\((1-\beta)\,z(\text{pref}) + \beta\,z(\log p_{KDE})\).</td></tr>
+<tr><td>Fold-in</td><td><code>fold_in</code></td><td>Tính vector người dùng từ lịch sử khi vector quán cố định, không cần huấn luyện lại; dùng cho cả người dùng mới trên web.</td></tr>
+<tr><td>Target</td><td><code>split.target</code></td><td>Đánh giá trong [CUTOFF, TEST_END), bản đầu tiên mỗi cặp.</td></tr>
+<tr><td>Relevant (heldout)</td><td><code>Split.heldout</code></td><td>Target của người có trong X, quán trong vũ trụ, chưa đánh giá trước cutoff, ≥ 4★. Đây là "đáp án" khi chấm.</td></tr>
+<tr><td>Ràng buộc / ngữ cảnh</td><td><code>Constraint(key, value, required)</code>, <code>Context(lat, lon, weekday, minute)</code></td><td>Đầu vào của KB: yêu cầu người dùng và vị trí, thời điểm hiện tại.</td></tr>
+<tr><td>Ràng buộc bắt buộc / ưu tiên</td><td><code>required=True</code> / <code>False</code></td><td>Bắt buộc: lọc (không rõ thì trượt). Ưu tiên: chỉ cộng điểm (không rõ được nửa điểm).</td></tr>
+<tr><td>Logic ba giá trị</td><td><code>_tri</code>, ma trận <code>S</code></td><td>1 = thoả, 0 = vi phạm, NaN = không rõ (thiếu dữ liệu ≠ False, D8).</td></tr>
+<tr><td>Hàm hữu dụng đa thuộc tính (MAUT)</td><td><code>utility</code></td><td>Tổng có trọng số của u_dist, u_rating, u_pop, u_price, u_soft, chia tổng trọng số.</td></tr>
+<tr><td>Nới lỏng tối thiểu (minimal relaxation)</td><td><code>relaxations</code>, <code>MIN_RESULTS = 5</code></td><td>Tập ràng buộc nhỏ nhất cần bỏ (hoặc một ngưỡng cần nới) để có đủ kết quả.</td></tr>
+<tr><td>Critique đơn (unit critique)</td><td><code>critique</code>, <code>CRITIQUES</code></td><td>"Giống quán này nhưng rẻ hơn / gần hơn / …": thêm một điều kiện tương đối với quán tham chiếu.</td></tr>
+<tr><td>Gợi ý lai (hybrid)</td><td><code>RecService.recommend(constraints=)</code>, <code>SOFT_WEIGHT = 0.5</code></td><td>KB lọc ứng viên cho mô hình ST; mô hình ST quyết định thứ tự. Chỉ có online.</td></tr>
+<tr><td>Người dùng lạnh / ấm</td><td><code>COLD_USER_MAX = 4</code></td><td>Lạnh: ≤ 4 tương tác trước cutoff.</td></tr>
+</table>
+</main>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" defer></script>
+<script src="../assets/widgets.js" defer></script>
+</body>
+</html>
