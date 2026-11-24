@@ -30,8 +30,22 @@ def _load(name: str, columns: tuple[str, ...] | None) -> pd.DataFrame:
 
 
 def load(name: str, columns: list[str] | None = None) -> pd.DataFrame:
-    """One of ``restaurants``, ``users``, ``interactions``, ``item_context`` (cached; returns a copy)."""
+    """One of ``restaurants``, ``users``, ``interactions``, ``item_text`` (cached; returns a copy)."""
     return _load(name, tuple(columns) if columns else None).copy()
+
+
+CONTEXT_COLS = ["n_reviews", "n_tips", "avg_review_stars", "snippets"]
+
+
+def load_context(columns: list[str] | None = None) -> pd.DataFrame:
+    """Review/tip context per restaurant (restaurants-table order): the counts, mean stars and snippets stored in
+    ``restaurants`` joined with the ``review_doc``/``tip_doc`` of ``item_text`` (docs/SCHEMA.md). ``columns`` selects
+    a subset; ``business_id`` is always included."""
+    ctx = load("restaurants", ["business_id", *CONTEXT_COLS]).merge(load("item_text"), on="business_id", how="left",
+                                                                    validate="one_to_one")
+    if columns:
+        ctx = ctx[["business_id", *[c for c in columns if c != "business_id"]]]
+    return ctx
 
 
 def setup_style() -> None:

@@ -264,12 +264,9 @@ export function RateStars({ id, name }: { id: string; name: string }) {
 }
 
 export const NAV: { to: string; label: string; short: string }[] = [
-  { to: "/cf-basic", label: "Lọc cộng tác cơ bản", short: "CF cơ bản" },
-  { to: "/cf-advanced", label: "Lọc cộng tác nâng cao", short: "CF nâng cao" },
-  { to: "/content", label: "Dựa trên nội dung", short: "Nội dung" },
-  { to: "/st-hft", label: "HFT Không-Thời Gian (Đề xuất)", short: "ST-HFT" },
-  { to: "/st-als", label: "ALS Không-Thời Gian (Đề xuất)", short: "ST-ALS" },
-  { to: "/st-lightgcn", label: "LightGCN Không-Thời Gian (Đề xuất)", short: "ST-LightGCN" },
+  { to: "/st-hft", label: "ST_HFT", short: "ST_HFT" },
+  { to: "/st-als", label: "ST_ALS", short: "ST_ALS" },
+  { to: "/st-lightgcn", label: "ST_LightGCN", short: "ST_LightGCN" },
   { to: "/knowledge", label: "Dựa trên tri thức", short: "Tri thức" },
 ];
 

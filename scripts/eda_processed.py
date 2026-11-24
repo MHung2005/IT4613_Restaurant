@@ -2,7 +2,8 @@
 
 Companion of ``scripts/eda_philadelphia.py`` (which describes the ETL *input*). This one checks what the ETL
 produced: key integrity, parsed attributes and hours (D7, D8), timestamps after the UTC -> local conversion,
-the time periods of the split protocol (D4) and the leakage-free text features of ``item_context`` (D9).
+the time periods of the split protocol (D4) and the leakage-free review/tip context
+(``restaurants`` counts + ``item_text``, D9).
 
 Outputs: ``docs/eda/processed/stats.json`` and ``docs/eda/processed/EDA_PROCESSED.md``.
 
@@ -36,7 +37,8 @@ PERIODS = {
     "covid test (2020-03 → 2022-01)": ("2020-03-01", "2023-01-01"),
 }
 ID_COLS = {"business_id", "name", "address", "city", "state", "postal_code", "latitude", "longitude",
-           "yelp_stars", "yelp_review_count", "is_open", "categories", "hours_json"}
+           "yelp_stars", "yelp_review_count", "is_open", "categories", "hours_json",
+           "n_reviews", "n_tips", "avg_review_stars", "snippets"}  # review/tip context, not attributes
 
 
 def quantiles(s: pd.Series) -> dict:
@@ -78,7 +80,7 @@ def restaurant_stats(rest: pd.DataFrame) -> dict:
         "attribute_known_%": known.sort_values(ascending=False).to_dict(),
         "bool_true_share_of_known_%": true_share,
         "enum_values": {c: rest[c].value_counts(dropna=False).rename(str).to_dict() for c in enum_cols
-                        if not c.startswith(("ambience_", "meal_", "parking_"))},
+                        if not c.startswith(("ambience_", "meal_"))},
         "price": {str(k): int(v) for k, v in rest.price.value_counts(dropna=False).sort_index().items()},
         "attributes_known_per_restaurant": quantiles(rest[attr_cols].notna().sum(axis=1)),
         "restaurants_without_any_attribute": int((rest[attr_cols].notna().sum(axis=1) == 0).sum()),
@@ -144,8 +146,6 @@ def user_stats(users: pd.DataFrame) -> dict:
     return {
         "users": len(users), "unique_user_id": bool(users.user_id.is_unique),
         "missing_name": int(users.name.isna().sum()),
-        "yelping_since_min": str(users.yelping_since.min()), "yelping_since_max": str(users.yelping_since.max()),
-        "join_year": {int(k): int(v) for k, v in users.yelping_since.dt.year.value_counts().sort_index().items()},
     }
 
 
@@ -177,7 +177,7 @@ def q3(q: dict, d: int = 1) -> str:
 
 
 def report(s: dict) -> str:
-    r, i, u, c = s["restaurants"], s["interactions"], s["users"], s["item_context"]
+    r, i, u, c = s["restaurants"], s["interactions"], s["users"], s["item_text"]
     peak = max(i["reviews_by_local_hour"], key=i["reviews_by_local_hour"].get)
     bool_rows = [f"| `{k}` | {r['attribute_known_%'][k]:.1f} | {v:.1f} |"
                  for k, v in r["bool_true_share_of_known_%"].items() if v is not None]
@@ -194,7 +194,7 @@ def report(s: dict) -> str:
         f"| `restaurants` | {fmt(r['restaurants'])} | {'✅' if r['unique_business_id'] else '❌'} |",
         f"| `users` | {fmt(u['users'])} | {'✅' if u['unique_user_id'] else '❌'} |",
         f"| `interactions` | {fmt(i['reviews'])} | {'✅' if i['unique_review_id'] else '❌'} |",
-        f"| `item_context` | {fmt(c['restaurants'])} | — |",
+        f"| `item_text` | {fmt(c['restaurants'])} | — |",
         "",
         f"- `interactions.user_id` không có trong `users`: {i['user_id_not_in_users']}; "
         f"`business_id` không có trong `restaurants`: {i['business_id_not_in_restaurants']}.",
@@ -264,10 +264,9 @@ def report(s: dict) -> str:
         "",
         "## 5. Người dùng",
         "",
-        f"- `yelping_since`: {u['yelping_since_min'][:10]} → {u['yelping_since_max'][:10]}.",
-        "- Năm tham gia: " + ", ".join(f"{k} {v:,}" for k, v in u["join_year"].items()) + ".",
+        f"- {fmt(u['users'])} user (chỉ id và tên, D12); thiếu tên: {u['missing_name']}.",
         "",
-        f"## 6. Ngữ cảnh văn bản của quán (`item_context`, chỉ văn bản trước {CUTOFF}, D9)",
+        f"## 6. Ngữ cảnh văn bản của quán (`restaurants` + `item_text`, chỉ văn bản trước {CUTOFF}, D9)",
         "",
         f"- {fmt(c['with_review_text_%'])}% quán có review, {fmt(c['with_tip_text_%'])}% có tip; "
         f"{fmt(c['without_any_text'])} quán không có văn bản nào (chỉ dựa được vào thuộc tính/category).",
@@ -291,12 +290,13 @@ def main() -> None:
     rest = pd.read_parquet(TABLES["restaurants"])
     users = pd.read_parquet(TABLES["users"])
     inter = pd.read_parquet(TABLES["interactions"])
-    ctx = pd.read_parquet(TABLES["item_context"])
+    ctx = rest[["business_id", "n_reviews", "n_tips", "avg_review_stars", "snippets"]].merge(
+        pd.read_parquet(TABLES["item_text"]), on="business_id", validate="one_to_one")
     stats = {
         "restaurants": restaurant_stats(rest),
         "users": user_stats(users),
         "interactions": interaction_stats(inter, rest, users),
-        "item_context": context_stats(ctx, inter),
+        "item_text": context_stats(ctx, inter),
     }
     (OUT / "stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     (OUT / "EDA_PROCESSED.md").write_text(report(stats), encoding="utf-8")

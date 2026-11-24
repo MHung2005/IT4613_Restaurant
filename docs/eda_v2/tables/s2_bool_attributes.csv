@@ -1,13 +1,10 @@
 attribute,true_pct,false_pct,missing_pct,true_among_declared_pct
 ambience_touristy,0.25,72.3,27.46,0.34
 ambience_upscale,0.5,72.2,27.3,0.68
-parking_validated,1.02,82.61,16.38,1.21
-parking_valet,1.31,85.04,13.64,1.52
 ambience_romantic,1.32,70.51,28.16,1.84
 ambience_hipster,1.45,69.74,28.81,2.04
 ambience_divey,1.63,69.18,29.19,2.3
 ambience_intimate,1.69,68.72,29.59,2.41
-parking_garage,3.2,80.39,16.4,3.83
 ambience_trendy,3.48,65.94,30.58,5.02
 meal_latenight,2.45,42.67,54.88,5.43
 meal_dessert,2.47,42.22,55.31,5.52
@@ -15,10 +12,8 @@ meal_brunch,4.45,41.31,54.24,9.72
 meal_breakfast,5.2,42.4,52.4,10.92
 ambience_classy,11.28,60.13,28.59,15.79
 dogs_allowed,2.76,14.35,82.88,16.14
-parking_street,30.02,52.72,17.26,36.28
 reservations,30.23,51.07,18.7,37.19
 outdoor_seating,30.97,48.9,20.13,38.78
-parking_lot,38.76,45.62,15.62,45.93
 ambience_casual,35.69,38.01,26.3,48.42
 meal_dinner,23.91,24.96,51.13,48.93
 meal_lunch,23.5,22.86,53.64,50.69
@@ -31,5 +26,4 @@ has_tv,58.03,20.64,21.33,73.76
 good_for_groups,64.73,13.74,21.53,82.49
 good_for_kids,64.61,13.04,22.34,83.2
 wheelchair,20.09,3.29,76.62,85.92
-credit_cards,85.38,5.35,9.28,94.11
 takeout,88.62,3.62,7.75,96.07

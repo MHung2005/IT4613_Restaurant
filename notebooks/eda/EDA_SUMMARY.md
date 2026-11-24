@@ -17,27 +17,27 @@ Chạy lại toàn bộ: `uv sync --group eda` rồi `make eda`.
 | 4 | [`04_ratings.ipynb`](04_ratings.ipynb) | Rating và tín hiệu "thích" | 4 |
 | 5 | [`05_temporal_split.ipynb`](05_temporal_split.ipynb) | Thời gian và kiểm chứng split | 7 |
 | 6 | [`06_item_features.ipynb`](06_item_features.ipynb) | Đặc trưng nhà hàng (content, KB) | 7 |
-| 7 | [`07_text.ipynb`](07_text.ipynb) | Văn bản (item_context) | 2 |
+| 7 | [`07_text.ipynb`](07_text.ipynb) | Văn bản (item_text) | 2 |
 | 8 | [`08_summary.ipynb`](08_summary.ipynb) | Tổng hợp, đối chiếu tham số, sinh báo cáo | — |
 
 ## Dữ liệu
 
 | Bảng | Số dòng | Nội dung |
 |---|---|---|
-| `interactions` | 1.320.592 | review (user, quán, stars, thời điểm) |
-| `users` | 370.225 | user có ≥ 1 review trong vùng |
-| `restaurants` | 16.944 | vị trí, category, thuộc tính, giờ mở cửa |
-| `item_context` | 16.944 | văn bản review/tip viết trước `2019-07-01` |
+| `interactions` | 1.145.567 | review trước `2020-01-01` (user, quán, stars, thời điểm) |
+| `users` | 321.734 | user có ≥ 1 review trong vùng |
+| `restaurants` | 16.944 | vị trí, category, thuộc tính, giờ mở cửa, số review/tip và trích đoạn trước `2019-07-01` |
+| `item_text` | 16.944 | văn bản review/tip viết trước `2019-07-01` (huấn luyện ST-HFT) |
 
 ## Tóm tắt
 
-1. **Dữ liệu sạch, ETL tin cậy.** 28/32 kiểm tra đạt; các lỗi còn lại không đáng kể.
-2. **Cực thưa và lệch.** Mật độ ma trận 0,020%; 85,7% user có ≤ 4 quán;
-   top 10% quán chiếm 50,8% tương tác (Gini 0,64).
+1. **Dữ liệu sạch, ETL tin cậy.** 27/31 kiểm tra đạt; các lỗi còn lại không đáng kể.
+2. **Cực thưa và lệch.** Mật độ ma trận 0,021%; 85,6% user có ≤ 4 quán;
+   top 10% quán chiếm 51,5% tương tác (Gini 0,65).
 3. **Đánh giá offline chỉ dùng được 32,3% tương tác target**, chủ yếu vì 52,8% user trong target chưa có lịch sử.
    Tập đánh giá (11.774 user) lệch về user hoạt động nhiều, nên phải báo cáo kết quả theo nhóm cold/warm.
 4. **Vị trí là tín hiệu mạnh nhất** (AUC 0,790), hơn cả độ phổ biến (0,756).
-   Văn bản review (0,709) mạnh hơn nhiều so với category (0,579).
+   Văn bản review (0,709) mạnh hơn nhiều so với category (0,581).
 5. **`yelp_stars`, `yelp_review_count`, `is_open` chứa thông tin tương lai**: dùng ở serving được, không dùng trong đánh giá offline.
 6. Các tham số trong `config.py` được dữ liệu ủng hộ. Có ba hướng cải tiến đáng thử: xếp hạng lại theo khoảng cách,
    hybrid theo độ dài lịch sử, và tinh chỉnh ItemKNN.
@@ -59,18 +59,18 @@ Notebook: [`01_quality.ipynb`](01_quality.ipynb). **Mục tiêu:** xác nhận 4
 
 **Kết quả → Hệ quả**
 
-**Không có lỗi chặn.** Khóa duy nhất, tham chiếu giữa 4 bảng khớp hoàn toàn, và `item_context` khớp 100%
+**Không có lỗi chặn.** Khóa duy nhất, tham chiếu giữa 4 bảng khớp hoàn toàn, và ngữ cảnh review/tip khớp 100%
 với `interactions` trước `CUTOFF`. Các kiểm tra không đạt đều là lỗi nhỏ của dữ liệu nguồn.
 
 | # | Kết quả | Mức độ | Hệ quả cho các bước sau / mô hình |
 |---|---|---|---|
-| 1 | Khóa duy nhất, không null. Mọi user và mọi nhà hàng đều có ≥ 1 tương tác. `item_context` khớp đúng số review và điểm trung bình tính lại từ `interactions` | ✅ | ETL tin cậy được, có thể join giữa các bảng mà không cần xử lý thêm |
+| 1 | Khóa duy nhất, không null. Mọi user và mọi nhà hàng đều có ≥ 1 tương tác. `n_reviews`/`avg_review_stars` khớp đúng số review và điểm trung bình tính lại từ `interactions` | ✅ | ETL tin cậy được, có thể join giữa các bảng mà không cần xử lý thêm |
 | 2 | `yelp_review_count` = **số user khác nhau** (khớp 99,7%, lệch ≤ 1), không phải số review | ℹ️ | Đây là ảnh chụp tại 2022, gồm cả dữ liệu sau `CUTOFF`. `yelp_review_count` / `yelp_stars` **không được** dùng làm đặc trưng khi đánh giá offline (rò rỉ tương lai). Kiểm chứng lại ở GĐ 4–5 |
 | 3 | Thuộc tính thiếu nhiều: 10/52 cột thiếu ≥ 50% (`dogs_allowed` 83%, `happy_hour` 79%, `wheelchair` 77%, `table_service` 66%, `meal_*` 51–55%); 29 cột thiếu ≥ 20% | ⚠️ | Mô hình KB phải coi "không khai báo" khác `False`. Các cột thiếu ≥ 50% không nên dùng làm bộ lọc cứng. Phân tích chi tiết ở GĐ 6 |
 | 4 | 15,6% nhà hàng không có `hours_json`. Phần còn lại hợp lệ | ⚠️ | Bộ lọc "đang mở cửa" phải có trạng thái "không rõ" |
 | 5 | 1.287 nhà hàng (7,6%) không có review nào trước `CUTOFF`, 3.011 (17,8%) không có tip. Mọi snippet đều trước `CUTOFF` | ℹ️ | Mô hình content gặp item lạnh, cần fallback sang category/thuộc tính. Không có rò rỉ văn bản |
 | 6 | Review lặp lại: 3,35% cặp (user, quán), tương đương 3,7% số dòng. Trung vị 191 ngày giữa hai lần; 53% giữ nguyên điểm, số lần tăng và giảm điểm xấp xỉ nhau | ℹ️ | Khử trùng `keep="last"` trong `make_split` hợp lý. 3,1% cặp trong target là quay lại quán cũ và bị loại khỏi đánh giá, nên bài toán được đo là *khám phá quán mới* |
-| 7 | Lỗi nhỏ: 5 dòng trùng tuyệt đối (4 cặp, cùng giây; review bị gửi trùng); 8 user có review trước `yelping_since` (tới 5,4 năm); 1 quán ở Mount Laurel, NJ bị ghi `state = NV`; 1 food truck không có mã bưu chính; 64 địa chỉ rỗng; 46 quán không có category riêng | 🟡 | Ảnh hưởng không đáng kể. Không sửa ETL; chỉ ghi nhận. Cột `state` không nên dùng làm đặc trưng. `yelping_since` không được mô hình dùng |
+| 7 | Lỗi nhỏ: 5 dòng trùng tuyệt đối (4 cặp, cùng giây; review bị gửi trùng); 1 quán ở Mount Laurel, NJ bị ghi `state = NV`; 1 food truck không có mã bưu chính; 64 địa chỉ rỗng; 46 quán không có category riêng | 🟡 | Ảnh hưởng không đáng kể. Không sửa ETL; chỉ ghi nhận. Cột `state` không nên dùng làm đặc trưng. `yelping_since` đã bị bỏ khỏi schema (D12) |
 
 ![](../../docs/eda_v2/figures/s1_restaurants_null_rate.png)
 
@@ -84,13 +84,12 @@ Notebook: [`02_univariate.ipynb`](02_univariate.ipynb). **Mục tiêu:** mô t�
 
 | # | Câu hỏi |
 |---|---|
-| Q2.1 | User tham gia Yelp khi nào? |
 | Q2.2 | Nhà hàng phân bố thế nào theo điểm, độ phổ biến, giá, trạng thái hoạt động và địa lý hành chính? |
 | Q2.3 | Category: mỗi quán có bao nhiêu, category nào phổ biến, cần bao nhiêu category để phủ phần lớn quán? |
 | Q2.4 | Thuộc tính: trong số quán có khai báo, tỷ lệ True/False ra sao? Thuộc tính nào gần như hằng số? |
 | Q2.5 | Giờ mở cửa: quán mở mấy ngày/tuần, đóng cửa lúc mấy giờ? |
 | Q2.6 | `interactions`: phân phối điểm, số review mỗi user, mỗi quán? |
-| Q2.7 | `item_context`: số review/tip trước `CUTOFF` và độ dài văn bản? |
+| Q2.7 | Ngữ cảnh review/tip (`restaurants` + `item_text`): số review/tip trước `CUTOFF` và độ dài văn bản? |
 
 **Kết quả → Hệ quả**
 
@@ -103,9 +102,9 @@ Notebook: [`02_univariate.ipynb`](02_univariate.ipynb). **Mục tiêu:** mô t�
 | 5 | Giá: 95% quán có khai báo là \$ hoặc \$\$; \$\$\$\$ chỉ có 66 quán; 15% không rõ | Bộ lọc giá trong KB nên gộp \$\$\$ và \$\$\$\$, nếu không sẽ thường trả về rất ít kết quả |
 | 6 | Địa lý: PA 74,6%, NJ 19,7%, DE 5,7%; 466 thành phố, Philadelphia chỉ chiếm 34,6% số quán; trung vị khoảng cách tới trung tâm 18 km (GĐ 1) | "Metro" thực chất là cả một vùng rộng. Khoảng cách là đặc trưng quan trọng; phân tích bán kính di chuyển của user ở GĐ 6 |
 | 7 | **Category:** 511 category nhưng 304 category có < 10 quán; trung vị 3 category/quán; chỉ cần 26 category phổ biến nhất để phủ 90% quán, 86 category để phủ 99%. Có lẫn nhãn không phải món ăn (Nightlife, Bars, Event Planning & Services) | Vector category cho mô hình content có thể rút gọn về khoảng 100 category mà gần như không mất độ phủ. Category hiếm dễ gây nhiễu |
-| 8 | **Thuộc tính:** 10 thuộc tính gần như hằng số trong số quán có khai báo (`ambience_touristy` 0,3% True, `ambience_upscale` 0,7%, `parking_valet` 1,5%, …, `takeout` 96%). `wheelchair` 86% True nhưng 77% không khai báo | Thuộc tính gần hằng số không giúp phân biệt quán. **Thiếu không ngẫu nhiên:** quán thường chỉ khai báo khi giá trị là True, nên không được điền thiếu = False |
+| 8 | **Thuộc tính:** 10 thuộc tính gần như hằng số trong số quán có khai báo (`ambience_touristy` 0,3% True, `ambience_upscale` 0,7%, …, `takeout` 96%). `wheelchair` 86% True nhưng 77% không khai báo | Thuộc tính gần hằng số không giúp phân biệt quán. **Thiếu không ngẫu nhiên:** quán thường chỉ khai báo khi giá trị là True, nên không được điền thiếu = False |
 | 9 | **Giờ mở cửa:** 55% quán mở 7 ngày, 39% đóng sau 22h, mở 24h không đáng kể. Thứ 2 có 18% "không rõ" (do `"0:0-0:0"` của Yelp), các ngày khác khoảng 3% | Bộ lọc "đang mở" sẽ trả "không rõ" nhiều nhất vào Thứ 2. Cách `parsing.py` coi `"0:0-0:0"` là không rõ là đúng |
-| 10 | `item_context`: 11,3% quán có < 5 review trước `CUTOFF`; 44% quán chạm trần 30 review của `review_doc` ⇒ độ dài văn bản **hai đỉnh** (đỉnh ~2.400 từ là hiệu ứng trần). Tip ngắn (trung vị 56 từ) | Độ dài `review_doc` tương quan với độ phổ biến cho tới khi chạm trần, nên vector TF-IDF của quán ít review sẽ nhiễu hơn. Phân tích nội dung ở GĐ 7 |
+| 10 | Ngữ cảnh review/tip: 11,3% quán có < 5 review trước `CUTOFF`; 44% quán chạm trần 30 review của `review_doc` ⇒ độ dài văn bản **hai đỉnh** (đỉnh ~2.400 từ là hiệu ứng trần). Tip ngắn (trung vị 56 từ) | Độ dài `review_doc` tương quan với độ phổ biến cho tới khi chạm trần, nên vector TF-IDF của quán ít review sẽ nhiễu hơn. Phân tích nội dung ở GĐ 7 |
 
 ![](../../docs/eda_v2/figures/s2_interactions.png)
 
@@ -178,7 +177,7 @@ Notebook: [`05_temporal_split.ipynb`](05_temporal_split.ipynb). **Mục tiêu:**
 
 | # | Câu hỏi |
 |---|---|
-| Q5.1 | Lượng review biến động thế nào theo thời gian? `CUTOFF`/`TEST_END` nằm ở đâu so với COVID? |
+| Q5.1 | Lượng review biến động thế nào theo thời gian? `CUTOFF`/`TEST_END` nằm ở đâu trên trục thời gian? |
 | Q5.2 | Giờ và thứ trong tuần có hợp lý không (kiểm tra việc đổi UTC → giờ địa phương, D7)? |
 | Q5.3 | Điểm số có trôi theo thời gian không? |
 | Q5.4 | Từ tương tác target đến tập đánh giá: mất bao nhiêu ở từng bước lọc? Tập đánh giá gồm những ai? |
@@ -190,7 +189,7 @@ Notebook: [`05_temporal_split.ipynb`](05_temporal_split.ipynb). **Mục tiêu:**
 
 | # | Kết quả | Hệ quả cho đánh giá |
 |---|---|---|
-| 1 | Review tăng đều tới đỉnh 2018–2019 (khoảng 13–14 nghìn/tháng), rồi sụp vì COVID: tháng 4/2020 chỉ còn 28% so với tháng 4/2019. Target [07/2019, 01/2020) nằm **trọn trước COVID** | Lựa chọn `CUTOFF`/`TEST_END` tránh được cú sốc phân phối do COVID. Fit chiếm 81% dữ liệu; 175 nghìn review sau target không được dùng |
+| 1 | Review tăng đều tới đỉnh 2018–2019 (khoảng 13–14 nghìn/tháng). `interactions` chỉ giữ review trước `TEST_END` (D12), nên giai đoạn COVID (từ 2020, review giảm khoảng 45% theo D4) không còn trong dữ liệu. Target [07/2019, 01/2020) là 6 tháng cuối | Lựa chọn `CUTOFF`/`TEST_END` tránh được cú sốc phân phối do COVID; mọi review trong bảng đều thuộc fit hoặc target |
 | 2 | Giờ viết review thấp nhất 4h, cao nhất 20h (chỉ 1,3% trong 3–6h); cuối tuần nhiều hơn | Việc đổi UTC → giờ New York (D7) là đúng |
 | 3 | Điểm trôi nhẹ: trung bình 3,64 (2012) → 3,77 (2019), tỷ lệ thích 63,7% → 66,9% | Trôi chậm, không đáng kể trong cửa sổ 6 tháng. Không cần hiệu chỉnh theo thời gian |
 | 4 | **Phễu đánh giá:** 72.064 cặp target → 23.246 cặp đánh giá (32,3%). Bước mất nhiều nhất là **user mới**: 52,8% user trong target chưa từng xuất hiện trong fit (mất 41,7% số cặp) | Đánh giá chỉ đo được user đã có lịch sử. Hơn một nửa user thực tế trong target là cold-start hoàn toàn (0 lịch sử), loại mà chỉ KB/độ phổ biến phục vụ được. Đây là lý do app yêu cầu đăng ký và khai báo sở thích |
@@ -230,7 +229,7 @@ Notebook: [`06_item_features.ipynb`](06_item_features.ipynb). **Mục tiêu:** �
 | 5 | Category hay đi cặp: Japanese + Sushi Bars (lift 17), Event Planning + Caterers (16), Nightlife + Bars (7) | Có nhiều category gần như trùng nghĩa. Khi dùng vector category, nên gộp các cặp này hoặc dùng TF-IDF để giảm trọng số category phổ biến |
 | 6 | Điểm theo category chênh 1,3 sao: thấp nhất Fast Food (2,84), Burgers, Chicken Wings; cao nhất Food Trucks (4,14), Food Stands, Vegan, Bubble Tea | Category mang thông tin về *chất lượng kỳ vọng*, hữu ích làm prior cho quán ít review |
 | 7 | **Thuộc tính:** với cả **34/34** thuộc tính, quán bỏ trống có trung vị số review chỉ bằng khoảng 46% quán có khai báo | Xác nhận thiếu **không ngẫu nhiên** (MNAR): bản thân việc "thiếu" đã là tín hiệu quán ít phổ biến. KB phải giữ trạng thái "không rõ" thay vì điền giá trị |
-| 8 | Hiệu điểm theo thuộc tính: dương với `ambience_intimate` (+0,51), `ambience_hipster` (+0,44), `ambience_romantic` (+0,35); âm với `credit_cards` (−0,41), `happy_hour` (−0,41), `has_tv` (−0,26) | Phần lớn đây là **tương quan gây nhiễu** bởi loại quán (ví dụ `credit_cards`, `has_tv` hay gặp ở fast food và sports bar), không phải nhân quả. Không nên dùng thuộc tính để chấm "chất lượng"; chỉ dùng làm bộ lọc theo yêu cầu user |
+| 8 | Hiệu điểm theo thuộc tính: dương với `ambience_intimate` (+0,51), `ambience_hipster` (+0,44), `ambience_romantic` (+0,35); âm với `happy_hour` (−0,41), `has_tv` (−0,26) | Phần lớn đây là **tương quan gây nhiễu** bởi loại quán (ví dụ `has_tv` hay gặp ở fast food và sports bar), không phải nhân quả. Không nên dùng thuộc tính để chấm "chất lượng"; chỉ dùng làm bộ lọc theo yêu cầu user |
 | 9 | Thuộc tính dư thừa: `meal_breakfast`~`meal_brunch` (φ = 0,64), `reservations`~`table_service` (0,55), `ambience_casual`~`meal_lunch` (0,55) | Có thể gộp hoặc bỏ bớt khi đưa thuộc tính vào vector đặc trưng |
 | 10 | Giá tăng thì điểm tăng: \$ 3,47 → \$\$ 3,54 → \$\$\$ 3,65 → \$\$\$\$ 3,82. Seafood/Bars đắt nhất, Fast Food/Coffee rẻ nhất | Giá cũng phản ánh loại quán, nên có tương quan với category |
 
@@ -238,9 +237,9 @@ Notebook: [`06_item_features.ipynb`](06_item_features.ipynb). **Mục tiêu:** �
 
 Tất cả hình của giai đoạn: [s6_attribute_corr](../../docs/eda_v2/figures/s6_attribute_corr.png), [s6_attribute_effects](../../docs/eda_v2/figures/s6_attribute_effects.png), [s6_category_lift](../../docs/eda_v2/figures/s6_category_lift.png), [s6_category_stars](../../docs/eda_v2/figures/s6_category_stars.png), [s6_distance](../../docs/eda_v2/figures/s6_distance.png), [s6_price](../../docs/eda_v2/figures/s6_price.png), [s6_spatial](../../docs/eda_v2/figures/s6_spatial.png)
 
-## Giai đoạn 7 — Văn bản (item_context)
+## Giai đoạn 7 — Văn bản (item_text)
 
-Notebook: [`07_text.ipynb`](07_text.ipynb). **Mục tiêu:** đánh giá văn bản review/tip (viết trước `CUTOFF`) như một nguồn đặc trưng cho mô hình content. Biểu diễn dùng chính `ContentIndex` của dự án (`recsys/models/content.py`): TF-IDF 1–2-gram trên `review_doc + tip_doc`, cùng các khối `cats` (category) và `attrs` (thuộc tính).
+Notebook: [`07_text.ipynb`](07_text.ipynb). **Mục tiêu:** đánh giá văn bản review/tip (viết trước `CUTOFF`) như một nguồn đặc trưng cho mô hình content. Biểu diễn: TF-IDF 1–2-gram trên `review_doc + tip_doc` (bảng `item_text`, cùng tham số với mô hình content cũ) và vector category (`recsys.models.kb.category_vectors`).
 
 **Câu hỏi**
 
@@ -260,7 +259,7 @@ Notebook: [`07_text.ipynb`](07_text.ipynb). **Mục tiêu:** đánh giá văn b�
 | 2 | Lượng văn bản tăng theo độ phổ biến rồi bão hoà ở trần 30 review: trung vị 246 từ / 97 term (1–4 review) so với 2.918 từ / 945 term (≥ 30 review) | Vector của quán ít review rất thưa nên độ tương đồng kém tin cậy. Đây là "cold-start phía văn bản" |
 | 3 | **Văn bản phân biệt tốt loại quán:** term đặc trưng đúng chủ đề (Japanese: sushi, sashimi, miso; Vegan: seitan, kale, smoothie). Láng giềng gần nhất hợp lý (Vedge → Horizons, Flora, V Street; Morimoto → các quán sushi). Văn bản còn bắt được *phong cách* vượt ra ngoài category (Barbuzzo [Pizza] → các wine bar Địa Trung Hải) | TF-IDF trên review là biểu diễn có ý nghĩa. Nhãn "Coffee & Tea" lẫn cả cửa hàng tiện lợi/trạm xăng (Wawa, gas) |
 | 4 | Ít nhiễu: gần như toàn tiếng Anh (3 tài liệu có > 5% ký tự ngoài ASCII); 5% tài liệu có URL | Không cần tiền xử lý thêm |
-| 5 | **Phép thử tín hiệu (AUC trên 23.246 cặp đánh giá):** khoảng cách **0,790** > độ phổ biến 0,756 > text 0,709 > attrs 0,637 > cats 0,579 | Không tín hiệu nội dung đơn lẻ nào vượt được độ phổ biến hay khoảng cách. Category là yếu nhất, khớp với GĐ 6 |
+| 5 | **Phép thử tín hiệu (AUC trên 23.246 cặp đánh giá):** khoảng cách **0,790** > độ phổ biến 0,756 > text 0,709 > cats 0,579 | Không tín hiệu nội dung đơn lẻ nào vượt được độ phổ biến hay khoảng cách. Category là yếu nhất, khớp với GĐ 6 |
 | 6 | Text mạnh hơn hẳn ở warm user (0,744, gần độ phổ biến 0,759) so với cold user (0,656). Khoảng cách và độ phổ biến gần như không phụ thuộc lịch sử (cold ≈ warm) | Với cold user, nên ưu tiên độ phổ biến và khoảng cách. Hồ sơ văn bản chỉ có ích khi user đã có vài quán. Gợi ý thí nghiệm: hybrid kết hợp text + độ phổ biến + khoảng cách, với trọng số phụ thuộc độ dài lịch sử |
 
 ![](../../docs/eda_v2/figures/s7_signal_auc.png)
@@ -275,10 +274,10 @@ Notebook: [`08_summary.ipynb`](08_summary.ipynb).
 
 | tham số                       | giá trị                 | kết luận                          | bằng chứng                                                                                                                                        |
 |:------------------------------|:------------------------|:----------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------|
-| LIKE_THRESHOLD                | 4                       | Giữ                               | 66,0% cặp dương tính; đồng thuận 88,9% với ngưỡng tương đối theo user; ổn định giữa fit (65,8%) và target (66,8%)                                 |
-| MIN_ITEM_TRAIN                | 10                      | Giữ                               | loại 4.728 quán khỏi universe CF, nhưng đổi 5 → 20 chỉ làm số user đánh giá dao động 11.080–12.219; 73,3% quán bị loại vẫn có văn bản cho content |
-| COLD_USER_MAX                 | 4                       | Giữ, báo cáo theo nhóm            | 85,7% user là cold nhưng chỉ 37,9% tương tác; 53,3% user đánh giá là cold                                                                         |
-| CUTOFF / TEST_END             | 2019-07-01 / 2020-01-01 | Giữ                               | target nằm trọn trước COVID (tháng 4/2020 chỉ còn 28,2% so với 4/2019); đổi cutoff 2018-07 → 2019-07 giữ số user đánh giá trong 10.807–12.518     |
+| LIKE_THRESHOLD                | 4                       | Giữ                               | 65,9% cặp dương tính; đồng thuận 89,2% với ngưỡng tương đối theo user; ổn định giữa fit (65,8%) và target (66,9%)                                 |
+| MIN_ITEM_TRAIN                | 10                      | Giữ                               | loại 3.820 quán khỏi universe CF, nhưng đổi 5 → 20 chỉ làm số user đánh giá dao động 11.080–12.219; 73,3% quán bị loại vẫn có văn bản cho content |
+| COLD_USER_MAX                 | 4                       | Giữ, báo cáo theo nhóm            | 85,6% user là cold nhưng chỉ 38,0% tương tác; 53,3% user đánh giá là cold                                                                         |
+| CUTOFF / TEST_END             | 2019-07-01 / 2020-01-01 | Giữ                               | target nằm trọn trước COVID (`interactions` dừng ở `TEST_END`, D12); đổi cutoff 2018-07 → 2019-07 giữ số user đánh giá trong 10.807–12.518        |
 | CITY_CENTER (vị trí mặc định) | (39.9526, -75.1652)     | Chỉ dùng làm dự phòng             | chỉ 23,5% quán trong 5 km quanh City Hall; bán kính di chuyển trung vị 2,3 km                                                                     |
 | REVIEWS_PER_DOC (etl.py)      | 30                      | Giữ                               | 44,2% quán chạm trần; vector TF-IDF đã bão hoà sau khoảng 30 review                                                                               |
 | ItemKNN k / shrink            | 200 / 10                | Nên thử k nhỏ hơn, shrink lớn hơn | trung vị số user chung trong top-200 láng giềng = 2 (shrink ≈ 0,17); 65,0% quán không có láng giềng nào chung ≥ 10 user                           |
@@ -288,8 +287,8 @@ Notebook: [`08_summary.ipynb`](08_summary.ipynb).
 
 | cột               | nơi dùng                                     | bằng chứng                                                                           | quy tắc                                                               |
 |:------------------|:---------------------------------------------|:-------------------------------------------------------------------------------------|:----------------------------------------------------------------------|
-| yelp_stars        | kb.py (serving)                              | Spearman với tỷ lệ thích trong target: 0,716 so với 0,656 của điểm chỉ dùng quá khứ  | Không dùng trong đánh giá offline; thay bằng avg_review_stars         |
-| yelp_review_count | kb.py (serving, khi không truyền popularity) | = số user khác nhau tính đến 2022 (khớp 99,7%)                                       | Đánh giá offline dùng độ phổ biến tính từ fit (split.item_popularity) |
+| yelp_stars        | kb.py (serving)                              | Spearman với tỷ lệ thích trong target: 0,715 so với 0,654 của điểm chỉ dùng quá khứ  | Không dùng trong đánh giá offline; thay bằng avg_review_stars         |
+| yelp_review_count | kb.py (serving, khi không truyền popularity) | = số user khác nhau tính đến 2022 (khớp 32,8%)                                       | Đánh giá offline dùng độ phổ biến tính từ fit (split.item_popularity) |
 | is_open           | service.py, kb.py (serving)                  | 35,3% quán universe đã đóng tính đến 2022; lọc sẽ bỏ 10,4% cặp và 7,6% user đánh giá | Chỉ lọc ở serving                                                     |
 
 ### Hướng thí nghiệm đề xuất
@@ -299,15 +298,14 @@ Notebook: [`08_summary.ipynb`](08_summary.ipynb).
 |   1 | Xếp hạng lại kết quả CF theo khoảng cách tới vùng quen thuộc của user cải thiện độ chính xác      | quán được thích cách tâm user trung vị 7,4 km so với 20,1 km; AUC khoảng cách 0,790 cao nhất |
 |   2 | Hybrid text + độ phổ biến + khoảng cách, trọng số theo độ dài lịch sử, vượt Content chỉ dùng text | text: cold 0,656 và warm 0,744; độ phổ biến và khoảng cách gần như không đổi giữa hai nhóm   |
 |   3 | ItemKNN với k nhỏ hơn hoặc shrink lớn hơn không kém (hoặc tốt hơn) cấu hình hiện tại              | láng giềng chủ yếu dựa trên 2 user chung                                                     |
-|   4 | Với mô hình implicit, bỏ review ≤ 2★ khỏi tương tác dương giúp ích cho cold user                  | user chỉ có 1 review chấm cực đoan (1★ hoặc 5★) 71,0%                                        |
+|   4 | Với mô hình implicit, bỏ review ≤ 2★ khỏi tương tác dương giúp ích cho cold user                  | user chỉ có 1 review chấm cực đoan (1★ hoặc 5★) 69,3%                                        |
 |   5 | Dùng cutoff sớm hơn (2019-01) làm tập validation để chọn siêu tham số                             | thành phần tập đánh giá ổn định giữa các cutoff (GĐ 5)                                       |
 
 ### Lỗi dữ liệu ghi nhận (chưa sửa ETL)
 
 | Lỗi | Quy mô | Ảnh hưởng | Đề xuất |
 |---|---|---|---|
-| Review trùng tuyệt đối | 5 dòng | không (split khử trùng theo cặp) | có thể khử trùng trong ETL |
+| Review trùng tuyệt đối | 0 dòng | không (split khử trùng theo cặp) | có thể khử trùng trong ETL |
 | `state = NV` cho quán ở Mount Laurel, NJ | 1 quán | chỉ hiển thị | sửa thành NJ trong ETL |
-| Review trước `yelping_since` | 8 user | không (cột không được dùng) | ghi nhận |
 | Quán không có category riêng | 46 quán | content dùng văn bản/thuộc tính | giữ nguyên |
 | `"0:0-0:0"` trong giờ mở cửa | 18,1% quán vào Thứ 2 | ETL đã coi là "không rõ" | giữ nguyên |

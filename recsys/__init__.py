@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 
 # implicit's ALS/BPR are parallelised internally and recommend single-threaded BLAS. Set it via the
 # environment (before numpy loads BLAS) because threadpoolctl cannot load DLLs from non-ASCII paths
@@ -13,3 +14,8 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
+
+
+def log(msg: str) -> None:
+    """Timestamped progress line of the pipeline entry points."""
+    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)

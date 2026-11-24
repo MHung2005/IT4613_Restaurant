@@ -19,7 +19,7 @@ INCLUDE_FILES = ["README.md", "pyproject.toml", "uv.lock", "Makefile", "Dockerfi
                  "frontend/package-lock.json", "frontend/index.html", "frontend/vite.config.ts",
                  "frontend/tsconfig.json", "frontend/tailwind.config.js", "frontend/postcss.config.js",
                  "data/processed/restaurants.parquet", "data/processed/users.parquet",
-                 "data/processed/interactions.parquet", "data/processed/item_context.parquet"]
+                 "data/processed/interactions.parquet", "data/processed/item_text.parquet"]
 SKIP = {"__pycache__", ".pytest_cache", ".ruff_cache", "node_modules", ".locks"}
 
 

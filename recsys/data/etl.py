@@ -3,14 +3,15 @@
 Outputs in ``data/processed/``:
 
 * ``restaurants.parquet``  one row per restaurant of the metro: location, Yelp stars, parsed attributes/hours (D7, D8);
-                           ``state`` is taken from the ZIP code when it implies one
-* ``users.parquet``        users with at least one review of a metro restaurant: display name, join date
-                           (never later than their first review)
-* ``interactions.parquet`` every review (user, restaurant, stars, date) in local time, without text, minus reviews
-                           submitted twice (same user, restaurant and timestamp);
+                           ``state`` is taken from the ZIP code when it implies one; plus the review/tip counts, mean
+                           review stars and 3 review snippets written before ``CUTOFF`` (shown on the restaurant page)
+* ``users.parquet``        users with at least one review in ``interactions``: id and display name
+* ``interactions.parquet`` every review before ``TEST_END`` (user, restaurant, stars, date) in local time, without text,
+                           minus reviews submitted twice (same user, restaurant and timestamp);
                            the temporal split deduplicates repeat visits within its own fit period (D2, D4)
-* ``item_context.parquet`` per-restaurant features from reviews and tips written before ``CUTOFF``:
-                           counts, mean review stars, a review document, a tip document and 3 review snippets
+* ``item_text.parquet``    per-restaurant review document and tip document written before ``CUTOFF`` (ST-HFT topics)
+
+The pruned schema and the role of every field are documented in ``docs/SCHEMA.md`` (D12).
 
 Usage: ``python -m recsys.data.etl``
 """
@@ -25,12 +26,14 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from recsys.config import CUTOFF, LOCAL_TZ, METRO, PROCESSED, RAW, TABLES
+from recsys.config import CUTOFF, LOCAL_TZ, METRO, PROCESSED, RAW, TABLES, TEST_END
 from recsys.data.parsing import parse_attributes, parse_hours, state_from_zip
 
 REVIEWS_PER_DOC = 30  # most recent reviews concatenated into a restaurant's review document
 TIPS_PER_DOC = 30
 SNIPPETS = 3
+CONTEXT_COLS = ["n_reviews", "n_tips", "avg_review_stars", "snippets"]  # item_context -> restaurants
+TEXT_COLS = ["review_doc", "tip_doc"]  # -> item_text
 
 
 def raw(name: str) -> str:
@@ -128,11 +131,9 @@ def build() -> None:
     con = duckdb.connect()
     con.sql(f"SET memory_limit='8GB'; SET temp_directory='{tmp}'")
 
-    # ---- restaurants
+    # ---- restaurants (written below, once the review/tip context is known)
     rest = build_restaurants(con)
-    rest.to_parquet(TABLES["restaurants"], index=False)
     con.register("resto", rest[["business_id"]])
-    print(f"restaurants: {len(rest):,}", flush=True)
 
     # ---- raw reviews and tips of the metro's restaurants (one pass over each JSON file)
     con.sql(f"""
@@ -153,31 +154,35 @@ def build() -> None:
         SEMI JOIN resto USING (business_id)
     """)
 
-    # ---- users (only those who reviewed a metro restaurant; snapshot stats are NOT kept, D5).
-    # A handful of raw ``yelping_since`` dates are later than the user's first review: clamp them to it.
+    # ---- users: id and name of those who reviewed a metro restaurant before TEST_END (snapshot stats and the join
+    # date are NOT kept, D5/D12)
     users = con.sql(f"""
-        SELECT u.user_id, u.name, LEAST({local_ts('u.yelping_since')}, f.first_review) AS yelping_since
+        SELECT u.user_id, u.name
         FROM read_json('{raw("user")}', format='newline_delimited', maximum_object_size=100000000,
-                       columns={{user_id:'VARCHAR', name:'VARCHAR', yelping_since:'TIMESTAMP'}}) u
-        JOIN (SELECT user_id, min(date) AS first_review FROM review_text GROUP BY user_id) f USING (user_id)
+                       columns={{user_id:'VARCHAR', name:'VARCHAR'}}) u
+        SEMI JOIN (SELECT user_id FROM review_text WHERE date < TIMESTAMP '{TEST_END}') f USING (user_id)
         ORDER BY u.user_id
     """).df()
     users.to_parquet(TABLES["users"], index=False)
     print(f"users: {len(users):,}", flush=True)
 
-    # ---- interactions: every review of a known user (D11), no text
+    # ---- interactions: every review before TEST_END of a known user (D11, D12), no text
     con.register("known_users", users[["user_id"]])
-    inter = con.sql("""
+    inter = con.sql(f"""
         SELECT review_id, user_id, business_id, stars, date FROM review_text SEMI JOIN known_users USING (user_id)
+        WHERE date < TIMESTAMP '{TEST_END}'
         ORDER BY user_id, date, review_id
     """).df()
     inter.to_parquet(TABLES["interactions"], index=False)
-    print(f"interactions: {len(inter):,}", flush=True)
+    print(f"interactions: {len(inter):,} (before {TEST_END})", flush=True)
 
-    # ---- item context from review and tip text
+    # ---- review/tip context (before CUTOFF): display fields -> restaurants, text documents -> item_text
     ctx = build_item_context(con)
-    ctx.to_parquet(TABLES["item_context"], index=False)
-    print(f"item_context: {len(ctx):,} restaurants (text before {CUTOFF})  [{time.time() - t0:.0f}s]", flush=True)
+    rest = rest.merge(ctx[["business_id", *CONTEXT_COLS]], on="business_id", how="left", validate="one_to_one")
+    rest.to_parquet(TABLES["restaurants"], index=False)
+    print(f"restaurants: {len(rest):,} x {rest.shape[1]} columns", flush=True)
+    ctx[["business_id", *TEXT_COLS]].to_parquet(TABLES["item_text"], index=False)
+    print(f"item_text: {len(ctx):,} restaurants (text before {CUTOFF})  [{time.time() - t0:.0f}s]", flush=True)
     con.close()
 
 

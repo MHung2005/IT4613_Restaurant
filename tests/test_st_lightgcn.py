@@ -7,7 +7,7 @@ import pytest
 import scipy.sparse as sp
 
 from recsys.data.dataset import Split
-from recsys.models.st_hft import KDE_EPS, zscore
+from recsys.models.spatiotemporal import KDE_EPS, zscore
 from recsys.models.st_lightgcn import (
     SpatioTemporalLightGCN,
     bpr_loss_grad,
@@ -137,13 +137,13 @@ def test_use_stars_false_weighs_liked_restaurants_equally(model):
 
 def test_kde_fusion_and_deterministic_ties(model):
     H = row([15, 16, 17])
-    pref, log_kde = model.score_parts(H)
+    pref, log_kde = model.score_parts(H)[:2]
     unseen = np.ones(pref.shape, dtype=bool)
     unseen[0, H.indices] = False
     expected = (1 - model.beta_geo) * zscore(pref, unseen) + model.beta_geo * zscore(log_kde, unseen)
     np.testing.assert_allclose(model.score_history(H), expected, atol=1e-5)
-    np.testing.assert_allclose(log_kde, np.log(model.area_fit(H) + KDE_EPS), atol=1e-5)
-    dens = model.area_fit(H)[0]
+    np.testing.assert_allclose(log_kde, np.log(model.kde(H)[0] + KDE_EPS), atol=1e-5)
+    dens = model.kde(H)[0][0]
     assert dens[18:28].mean() > 100 * dens[1:14].mean()
     boosted = model.variant(beta_geo=0.9).score_history(H)[0]
     plain = model.variant(use_geo=False).score_history(H)[0]
@@ -176,17 +176,12 @@ def test_recommend_endpoint_end_to_end(model, tmp_path, monkeypatch):
     from recsys.serving.service import RecService
 
     split = synthetic()
-    svc = RecService.__new__(RecService)
-    svc.split, svc.models = split, {"STLightGCN": model.variant()}
-    svc.rest = pd.DataFrame({
+    rest = pd.DataFrame({
         "business_id": split.items, "name": [f"R{i}" for i in range(N_ITEMS)],
         "categories": [["Pizza"] if i < 15 else ["Sushi"] for i in range(N_ITEMS)],
         "yelp_stars": 4.0, "yelp_review_count": 10, "price": 2.0, "address": "x", "city": "Philadelphia",
-        "latitude": split.item_lat, "longitude": split.item_lon, "hours": None, "is_open": 1})
-    svc.rpos, svc.upos, svc.user_pos = pd.Index(split.items), pd.Index(split.items), pd.Index(split.users)
-    svc.item_rest_row = np.arange(N_ITEMS)
-    E = model.item_embeddings
-    svc.lgcn_unit = E / (np.linalg.norm(E, axis=1, keepdims=True) + 1e-9)
+        "latitude": split.item_lat, "longitude": split.item_lon, "hours": None, "hours_json": None, "is_open": True})
+    svc = RecService(split, {"STLightGCN": model.variant()}, rest)
 
     monkeypatch.setattr(appdb, "DB_PATH", tmp_path / "app.db")
     appdb.init_db()

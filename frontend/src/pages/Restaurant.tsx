@@ -21,7 +21,7 @@ const ATTR_VI: Record<string, string> = {
   takeout: "Mang đi", delivery: "Giao hàng", reservations: "Đặt bàn", outdoor_seating: "Ngồi ngoài trời",
   good_for_kids: "Phù hợp trẻ em", good_for_groups: "Phù hợp nhóm", has_tv: "Có TV", wheelchair: "Lối xe lăn",
   happy_hour: "Happy hour", dogs_allowed: "Cho phép chó", caters: "Phục vụ tiệc", table_service: "Phục vụ tại bàn",
-  bike_parking: "Chỗ để xe đạp", credit_cards: "Nhận thẻ",
+  bike_parking: "Chỗ để xe đạp",
 };
 
 function fmt(m: number) {
@@ -86,7 +86,7 @@ export default function Restaurant() {
 
           <div className="mt-5 rounded-xl border border-line bg-white p-4">
             <RateStars id={d.business_id} name={d.name} />
-            <p className="mt-2 text-xs text-muted">Đánh giá của bạn được cộng vào lịch sử khi tính gợi ý ở các tab lọc cộng tác và nội dung.</p>
+            <p className="mt-2 text-xs text-muted">Đánh giá của bạn được cộng vào lịch sử khi tính gợi ý ở các tab không-thời gian (ST_HFT, ST_ALS, ST_LightGCN).</p>
           </div>
 
           <div className="mt-6 grid gap-6 sm:grid-cols-2">
@@ -123,7 +123,7 @@ export default function Restaurant() {
             <p className="text-sm text-muted">
               {d.context.n_reviews} review
               {d.context.avg_review_stars !== null && <> (trung bình {d.context.avg_review_stars.toFixed(2)}★)</>} và {d.context.n_tips} tip
-              trước mốc dữ liệu — nguồn đặc trưng văn bản của gợi ý dựa trên nội dung.
+              trước mốc dữ liệu — nguồn văn bản để ST_HFT học chủ đề của quán.
             </p>
             {d.context.snippets.map((s, i) => (
               <blockquote key={i} className="border-b border-line py-3 text-[15px] leading-relaxed">
@@ -134,10 +134,10 @@ export default function Restaurant() {
           </div>
 
           {!d.in_cf_universe && (
-            <div className="mt-8"><Empty>Quán này có ít hơn 10 người đánh giá trước mốc dữ liệu nên không nằm trong mô hình lọc cộng tác; chỉ có gợi ý tương tự theo nội dung.</Empty></div>
+            <div className="mt-8"><Empty>Quán này có ít hơn 10 người đánh giá trước mốc dữ liệu nên không nằm trong các mô hình không-thời gian; chỉ có các quán cùng loại món.</Empty></div>
           )}
-          <Section title="Người đánh giá quán này cũng đánh giá" method="lọc cộng tác cơ bản (Item-kNN)" items={d.also_liked} hovered={hovered} onHover={setHovered} />
-          <Section title="Quán có nội dung tương tự" method="dựa trên nội dung" items={d.similar} hovered={hovered} onHover={setHovered} />
+          <Section title="Người đánh giá quán này cũng đánh giá" method="LightGCN (đồ thị người dùng – quán)" items={d.also_liked} hovered={hovered} onHover={setHovered} />
+          <Section title="Quán cùng loại món" method="độ tương đồng loại món" items={d.similar} hovered={hovered} onHover={setHovered} />
         </div>
         <aside className="hidden lg:block">
           <div className="sticky top-20 h-[70vh]">

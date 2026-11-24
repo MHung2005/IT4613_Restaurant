@@ -1,4 +1,4 @@
-"""Common interface of the history-based recommenders (ItemKNN, ALS, content-based).
+"""Common interface of the history-based recommenders (Popularity, ST-HFT, ST-ALS, ST-LightGCN).
 
 Every model scores *all* items of the split's universe for a batch of users. Two entry points:
 
@@ -13,15 +13,6 @@ import numpy as np
 import scipy.sparse as sp
 
 from recsys.data.dataset import Split
-
-EARTH_KM = 6371.0
-
-
-def haversine_km(lat1, lon1, lat2, lon2) -> np.ndarray:
-    """Great-circle distance; broadcasts (b,1) against (n,)."""
-    lat1, lon1, lat2, lon2 = map(np.radians, (lat1, lon1, lat2, lon2))
-    a = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
-    return 2 * EARTH_KM * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
 
 
 def to_binary(H: sp.csr_matrix) -> sp.csr_matrix:

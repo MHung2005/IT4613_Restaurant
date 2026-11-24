@@ -4,7 +4,6 @@ import scipy.sparse as sp
 
 from recsys.data.dataset import Split
 from recsys.models.base import mask_seen
-from recsys.models.knn import ItemKNN
 
 
 def test_mask_seen_only_touches_history():
@@ -21,15 +20,6 @@ def _split(X: np.ndarray) -> Split:
                  item_lat=np.zeros(n_i), item_lon=np.zeros(n_i))
 
 
-def test_itemknn_recommends_co_reviewed_item():
-    # items 0 and 1 are always reviewed together; item 2 never with them
-    X = np.array([[5, 4, 0], [4, 5, 0], [5, 5, 0], [0, 0, 3]], dtype=np.float32)
-    m = ItemKNN(k=2, shrink=0).fit(_split(X))
-    s = m.score_history(sp.csr_matrix(np.array([[5, 0, 0]], dtype=np.float32)))[0]
-    assert s[1] > s[2]
-    assert m.neighbours(0, 2)[0][0] == 1
-
-
 def test_popularity_is_user_independent_and_counts_users():
     from recsys.models.base import Popularity
 
@@ -39,3 +29,35 @@ def test_popularity_is_user_independent_and_counts_users():
     np.testing.assert_array_equal(s[0], [2, 0, 2])
     np.testing.assert_array_equal(s[0], s[1])
     assert m.score(np.array([0, 1])).shape == (2, 3)
+
+
+def _split_with_target() -> Split:
+    X = np.array([[5, 0, 3], [4, 0, 0]], dtype=np.float32)
+    target = pd.DataFrame({"user_id": ["0", "0", "0", "1", "9"], "business_id": ["1", "2", "0", "1", "1"],
+                           "stars": [5, 4, 2, 3, 5], "date": pd.Timestamp("2019-08-01"),
+                           "uidx": [0, 0, 0, 1, -1], "iidx": [1, -1, 0, 1, 1]})
+    s = _split(X)
+    s.target = target
+    return s
+
+
+def test_heldout_keeps_unseen_pairs_of_known_users_on_universe_items():
+    s = _split_with_target()
+    # row 1: unknown item; row 2: already rated before the cutoff; row 4: unknown user
+    assert s.heldout(liked_only=False).index.tolist() == [0, 3]
+    assert s.heldout().index.tolist() == [0]  # row 3 has 3 stars: not liked
+
+
+def test_split_artifact_round_trip():
+    s = _split_with_target()
+    back = Split.from_artifact(s.to_artifact())
+    assert (back.X != s.X).nnz == 0 and back.fit_end == s.fit_end
+    assert list(back.target.columns) == Split.ARTIFACT_TARGET_COLUMNS
+
+
+def test_registry_builds_every_model_with_its_params():
+    from recsys.models.registry import MODELS, PARAMS, SERVED, build
+
+    assert set(SERVED) <= set(PARAMS) == set(MODELS)
+    m = build("STALS", factors=8)
+    assert m.factors == 8 and m.half_life_days == PARAMS["STALS"]["half_life_days"]

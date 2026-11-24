@@ -7,7 +7,7 @@ export default function Login() {
   const { user, login } = useApp();
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const next = params.get("next") ?? "/cf-basic";
+  const next = params.get("next") ?? "/st-hft";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

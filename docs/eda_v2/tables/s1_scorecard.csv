@@ -2,10 +2,10 @@ table,check,passed,detail
 interactions,"review_id duy nhất, không null",True,"dup=0, null=0"
 users,"user_id duy nhất, không null",True,"dup=0, null=0"
 restaurants,"business_id duy nhất, không null",True,"dup=0, null=0"
-item_context,"business_id duy nhất, không null",True,"dup=0, null=0"
+item_text,"business_id duy nhất, không null",True,"dup=0, null=0"
 interactions,stars ∈ {1..5},True,"[1, 2, 3, 4, 5]"
-interactions,date không null,True,2005-02-15 23:06:26 → 2022-01-19 14:46:34
-users,yelping_since không null,True,2004-10-12 05:36:53 → 2022-01-19 12:15:47
+interactions,date không null,True,2005-02-15 23:06:26 → 2019-12-31 23:58:34
+interactions,date < TEST_END (D12),True,max = 2019-12-31 23:58:34
 users,name không rỗng,True,0 tên rỗng
 restaurants,"yelp_stars ∈ {1, 1.5, …, 5}",True,"min=1.0, max=5.0"
 restaurants,yelp_review_count > 0,True,min=5
@@ -15,19 +15,18 @@ restaurants,toạ độ trong bán kính 100 km quanh trung tâm,True,0 ngoài 1
 restaurants,postal_code dạng 5 chữ số,False,1 sai định dạng
 restaurants,mọi nhà hàng có ≥ 1 category,False,46 không có
 restaurants,hours_json hợp lệ,True,"{'ok': 14305, 'không có giờ': 2639}"
-item_context,avg_review_stars thiếu ⇔ n_reviews = 0,True,
-item_context,"avg_review_stars ∈ [1, 5]",True,
-item_context,review_doc rỗng ⇔ n_reviews = 0,True,1287 nhà hàng không có review trước CUTOFF
-item_context,tip_doc rỗng ⇔ n_tips = 0,True,3011 nhà hàng không có tip trước CUTOFF
-item_context,"số snippet = min(3, n_reviews)",True,
-item_context,mọi snippet có ngày < CUTOFF,True,0 snippet sau CUTOFF; max=2019-06-30
+context,avg_review_stars thiếu ⇔ n_reviews = 0,True,
+context,"avg_review_stars ∈ [1, 5]",True,
+context,review_doc rỗng ⇔ n_reviews = 0,True,1287 nhà hàng không có review trước CUTOFF
+context,tip_doc rỗng ⇔ n_tips = 0,True,3011 nhà hàng không có tip trước CUTOFF
+context,"số snippet = min(3, n_reviews)",True,
+context,mọi snippet có ngày < CUTOFF,True,0 snippet sau CUTOFF; max=2019-06-30
 cross-table,interactions.user_id ∉ users = 0,True,n=0
 cross-table,users không có tương tác nào = 0,True,n=0
 cross-table,interactions.business_id ∉ restaurants = 0,True,n=0
-cross-table,restaurants không có tương tác nào = 0,True,n=0
-cross-table,item_context.business_id ≠ restaurants (tập hợp) = 0,True,n=0
-cross-table,item_context cùng thứ tự dòng với restaurants,True,
-cross-table,yelp_review_count ≈ số user khác nhau (≥ 99% khớp),True,"khớp 99.7%, lệch tối đa 1"
-cross-table,item_context.n_reviews ≥ số review trước CUTOFF trong interactions,True,"{'exact_count_match_pct': np.float64(100.0), 'n_reviews_lt_recomputed': 0, 'total_missing_reviews': 0, 'avg_abs_diff_p99': 0.0, 'avg_abs_diff_max': 0.0}"
-users,review đầu tiên không sớm hơn yelping_since,False,8 user; sớm nhất -1981.48 ngày
-interactions,"không trùng (user, business, date)",False,5 dòng
+cross-table,restaurants không có tương tác nào = 0,False,n=908
+cross-table,item_text.business_id ≠ restaurants (tập hợp) = 0,True,n=0
+cross-table,item_text cùng thứ tự dòng với restaurants,True,
+cross-table,yelp_review_count ≈ số user khác nhau (≥ 99% khớp),False,"khớp 32.77%, lệch tối đa 493"
+cross-table,restaurants.n_reviews ≥ số review trước CUTOFF trong interactions,True,"{'exact_count_match_pct': np.float64(100.0), 'n_reviews_lt_recomputed': 0, 'total_missing_reviews': 0, 'avg_abs_diff_p99': 0.0, 'avg_abs_diff_max': 0.0}"
+interactions,"không trùng (user, business, date)",True,0 dòng

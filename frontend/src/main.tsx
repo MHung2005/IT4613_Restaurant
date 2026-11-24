@@ -31,16 +31,13 @@ createRoot(document.getElementById("root")!).render(
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/cf-basic" element={guarded(<Algo key="cf_basic" algo="cf_basic" />)} />
-            <Route path="/cf-advanced" element={guarded(<Algo key="cf_advanced" algo="cf_advanced" />)} />
-            <Route path="/content" element={guarded(<Algo key="content" algo="content" />)} />
             <Route path="/st-hft" element={guarded(<Algo key="st_hft" algo="st_hft" />)} />
             <Route path="/st-als" element={guarded(<Algo key="st_als" algo="st_als" />)} />
             <Route path="/st-lightgcn" element={guarded(<Algo key="st_lightgcn" algo="st_lightgcn" />)} />
             <Route path="/knowledge" element={guarded(<Knowledge />)} />
             <Route path="/profile" element={guarded(<Profile />)} />
             <Route path="/r/:id" element={guarded(<Restaurant />)} />
-            <Route path="*" element={<Navigate to="/cf-basic" replace />} />
+            <Route path="*" element={<Navigate to="/st-hft" replace />} />
           </Routes>
         </main>
         <footer className="border-t border-line py-6 text-center text-xs text-muted">

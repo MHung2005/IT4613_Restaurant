@@ -24,121 +24,28 @@ closed-form weighted ridge solution (:meth:`SpatioTemporalHFT.fold_in`).
 
 from __future__ import annotations
 
-import copy
 import time
 import warnings
 from types import SimpleNamespace
 
 import numpy as np
-import pandas as pd
 import scipy.sparse as sp
 from scipy.optimize import minimize
 
-from recsys.config import CITY_CENTER, LIKE_THRESHOLD, SEED, ST_HFT
-from recsys.data.dataset import Split, load_item_context
-from recsys.models.base import EARTH_KM, Recommender
+from recsys.config import SEED, ST_HFT
+from recsys.data.dataset import Split, load_item_text
+from recsys.models.base import Recommender
+from recsys.models.spatiotemporal import SpatioTemporalScoring, ages_since, day_of, row_days, to_km_plane
 
-EPOCH = pd.Timestamp("1970-01-01")
 KAPPA_RANGE = (0.1, 100.0)  # bounds of kappa in L-BFGS-B: keeps theta from collapsing to uniform
 KAPPA_INIT = 10.0  # starting kappa; V0 = log(theta0) / KAPPA_INIT keeps |V| at the scale the optimiser works in
 assert KAPPA_RANGE[0] < KAPPA_INIT < KAPPA_RANGE[1]
-
-
-def day_of(ts) -> float:
-    """Days since 1970-01-01 of a timestamp (used as the reference time ``t_ref`` of the time-decay)."""
-    return (pd.Timestamp(ts) - EPOCH).total_seconds() / 86400.0
-
-
-def decay_weight(age_days, half_life_days: float) -> np.ndarray:
-    """Time-decay ``exp(-ln2/H * dt)`` (dt in days, clipped at 0): 1 today, 0.5 after one half-life."""
-    return np.exp(-np.log(2.0) / half_life_days * np.maximum(np.asarray(age_days, dtype=np.float64), 0.0))
-
-
-def row_days(H: sp.csr_matrix, T: sp.csr_matrix | None) -> np.ndarray:
-    """Review day of every stored entry of ``H`` (NaN = unknown), aligned with ``H.data``."""
-    if T is None:
-        return np.full(H.nnz, np.nan)
-    if T.shape == H.shape and np.array_equal(T.indptr, H.indptr) and np.array_equal(T.indices, H.indices):
-        return T.data.astype(np.float64)
-    out = np.full(H.nnz, np.nan)
-    for r in range(H.shape[0]):
-        s, e = H.indptr[r], H.indptr[r + 1]
-        if e > s:
-            out[s:e] = np.asarray(T[r, H.indices[s:e]].todense()).ravel()
-    return out
-
-
-def ages_since(days: np.ndarray, t_ref: float | None = None) -> np.ndarray:
-    """Age in days relative to ``t_ref`` (days since 1970); unknown review times -> age 0.
-
-    ``t_ref=None`` falls back to the newest review of the row. Callers that know the right reference pass it:
-    training and offline scoring use the split's ``fit_end``; serving uses ``fit_end`` for accounts with a Yelp
-    history, so that reviews given on the website today do not make the Yelp history look years old."""
-    if t_ref is None:
-        t_ref = np.nanmax(days) if np.isfinite(days).any() else 0.0
-    return np.nan_to_num(t_ref - days, nan=0.0)
-
-
-KDE_EPS = 1e-8  # log-density floor: log(p_KDE + KDE_EPS)
-
-
-def kde_density(xy: np.ndarray, bandwidth_km: float, H: sp.csr_matrix, T: sp.csr_matrix | None,
-                time_weight, t_ref: float | None = None, max_points: int = 200):
-    """Personalised 2D Gaussian KDE of the liked restaurants of every row of ``H`` at every item.
-
-    Returns ``(density (rows x n_items), has_geo (rows,))``. Liked = ``LIKE_THRESHOLD`` stars or more (every
-    rated restaurant when there is none); a point weighs ``max(stars - 2.5, 0.2) * time_weight(age)``.
-    ``xy`` is the (n_items, 2) km plane from :func:`to_km_plane`."""
-    H = H.tocsr()
-    out = np.zeros((H.shape[0], len(xy)), dtype=np.float32)
-    has_geo = np.zeros(H.shape[0], dtype=bool)
-    days = row_days(H, T)
-    for r in range(H.shape[0]):
-        s, e = H.indptr[r], H.indptr[r + 1]
-        if e == s:
-            continue
-        idx, stars = H.indices[s:e], H.data[s:e].astype(np.float64)
-        pos = stars >= LIKE_THRESHOLD
-        if not pos.any():
-            pos[:] = True  # fallback: every rated restaurant
-        idx, stars = idx[pos], stars[pos]
-        d = days[s:e][pos]
-        ok = np.isfinite(xy[idx]).all(1)
-        if not ok.any():
-            continue
-        idx, stars, d = idx[ok], stars[ok], d[ok]
-        w = np.maximum(stars - 2.5, 0.2) * time_weight(ages_since(d, t_ref))
-        if len(idx) > max_points:
-            keep = np.argsort(-w, kind="stable")[:max_points]
-            idx, w = idx[keep], w[keep]
-        P = xy[idx].astype(np.float32)
-        d2 = ((xy[None, :, :] - P[:, None, :]) ** 2).sum(-1)
-        out[r] = (w[:, None].astype(np.float32) * np.exp(-d2 / (2 * bandwidth_km**2))).sum(0) / w.sum()
-        has_geo[r] = True
-    return out, has_geo
-
-
-def to_km_plane(lat, lon, center=CITY_CENTER) -> np.ndarray:
-    """Local equirectangular projection around ``center``: (n, 2) array of (x, y) in km."""
-    lat, lon = np.asarray(lat, dtype=np.float64), np.asarray(lon, dtype=np.float64)
-    lat0, lon0 = np.radians(center[0]), np.radians(center[1])
-    x = EARTH_KM * (np.radians(lon) - lon0) * np.cos(lat0)
-    y = EARTH_KM * (np.radians(lat) - lat0)
-    return np.column_stack([x, y])
 
 
 def softmax(a: np.ndarray, axis: int = -1) -> np.ndarray:
     a = a - a.max(axis=axis, keepdims=True)
     e = np.exp(a)
     return e / e.sum(axis=axis, keepdims=True)
-
-
-def zscore(S: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """Row-wise z-score of ``S`` using only the entries where ``mask`` is True."""
-    cnt = np.maximum(mask.sum(1, keepdims=True), 1)
-    mean = (S * mask).sum(1, keepdims=True) / cnt
-    var = (((S - mean) ** 2) * mask).sum(1, keepdims=True) / cnt
-    return (S - mean) / np.sqrt(var + 1e-9)
 
 
 def unpack_hft(w: np.ndarray, nu: int, ni: int, K: int):
@@ -178,7 +85,7 @@ def hft_loss_grad(w: np.ndarray, d: SimpleNamespace):
     return loss, np.concatenate([gU.ravel(), gV.ravel(), gbu, gbi, [g_lk]])
 
 
-class SpatioTemporalHFT(Recommender):
+class SpatioTemporalHFT(SpatioTemporalScoring, Recommender):
     name = "ST-HFT"
 
     def __init__(self, K: int = ST_HFT["K"], half_life_days: float = ST_HFT["half_life_days"],
@@ -192,22 +99,13 @@ class SpatioTemporalHFT(Recommender):
         self.vocab_size, self.min_df, self.max_df, self.max_tokens = vocab_size, min_df, max_df, max_tokens
         self.n_rounds, self.lbfgs_iter = n_rounds, lbfgs_iter
         self.use_time, self.use_geo, self.seed, self.verbose = use_time, use_geo, seed, verbose
-        self.docs = docs  # one text per CF item (split.items order); default: item_context review + tip text
+        self.docs = docs  # one text per CF item (split.items order); default: item_text review + tip text
         self._theta: np.ndarray | None = None
         self.fit_log: list[dict] = []  # per-round convergence diagnostics of the last fit
         self.lda_seconds: float | None = None  # time of the LDA initialisation of the last fit
 
-    # ------------------------------------------------------------------ time and space helpers
-    def time_weight(self, age_days: np.ndarray) -> np.ndarray:
-        if not self.use_time:
-            return np.ones_like(np.asarray(age_days, dtype=np.float64))
-        return decay_weight(age_days, self.half_life_days)
-
     def confidence(self, stars: np.ndarray, w_time: np.ndarray) -> np.ndarray:
         return 1.0 + self.alpha * np.abs(stars - self.pivot) * w_time
-
-    _row_days = staticmethod(row_days)
-    _ages = staticmethod(ages_since)
 
     # ------------------------------------------------------------------ text
     def _document_tokens(self, items: np.ndarray, rng: np.random.Generator):
@@ -215,7 +113,7 @@ class SpatioTemporalHFT(Recommender):
 
         docs = self.docs
         if docs is None:
-            ctx = load_item_context().set_index("business_id").reindex(items)
+            ctx = load_item_text().set_index("business_id").reindex(items)
             docs = (ctx.review_doc.fillna("") + " " + ctx.tip_doc.fillna("")).to_numpy()
         cv = CountVectorizer(stop_words="english", max_features=self.vocab_size, min_df=self.min_df,
                              max_df=self.max_df, dtype=np.float32)
@@ -264,7 +162,7 @@ class SpatioTemporalHFT(Recommender):
         K = self.K
         rows = np.repeat(np.arange(nu), np.diff(X.indptr))
         r = X.data.astype(np.float64)
-        days = self._row_days(X, split.T)
+        days = row_days(X, split.T)
         c = self.confidence(r, self.time_weight(np.nan_to_num(day_of(split.fit_end) - days, nan=0.0)))
         self.mu = float(r.mean())
         self.xy = to_km_plane(split.item_lat, split.item_lon).astype(np.float32)
@@ -361,13 +259,13 @@ class SpatioTemporalHFT(Recommender):
         V = self.V.astype(np.float64)
         K = V.shape[1]
         Ux, bu = np.zeros((H.shape[0], K)), np.zeros(H.shape[0])
-        days = self._row_days(H, T)
+        days = row_days(H, T)
         for r in range(H.shape[0]):
             s, e = H.indptr[r], H.indptr[r + 1]
             if e == s:
                 continue
             idx, stars = H.indices[s:e], H.data[s:e].astype(np.float64)
-            c = self.confidence(stars, self.time_weight(self._ages(days[s:e], t_ref)))
+            c = self.confidence(stars, self.time_weight(ages_since(days[s:e], t_ref)))
             F = np.hstack([V[idx], np.ones((len(idx), 1))])
             y = stars - self.mu - self.b_i[idx]
             A = F.T @ (c[:, None] * F) + self.reg * np.eye(K + 1)
@@ -381,47 +279,5 @@ class SpatioTemporalHFT(Recommender):
         Ux, bu = self.fold_in(H, T, t_ref)
         return (self.mu + bu[:, None] + self.b_i[None, :] + Ux @ self.V.T.astype(np.float64)).astype(np.float32)
 
-    def kde(self, H: sp.csr_matrix, T: sp.csr_matrix | None = None, max_points: int = 200,
-            t_ref: float | None = None):
-        """Personalised 2D Gaussian KDE at every item: (density (rows x n_items), has_geo (rows,))."""
-        return kde_density(self.xy, self.h, H, T, self.time_weight, t_ref, max_points)
-
-    def score_parts(self, H: sp.csr_matrix, T: sp.csr_matrix | None = None, t_ref: float | None = None):
-        """(final score, predicted stars, KDE density, beta used per row); unseen items define the z-scores."""
-        H = H.tocsr()
-        stars = self.predict_ratings(H, T, t_ref)
-        unseen = np.ones(stars.shape, dtype=bool)
-        unseen[np.repeat(np.arange(H.shape[0]), np.diff(H.indptr)), H.indices] = False
-        beta = np.zeros(H.shape[0], dtype=np.float32)
-        dens = np.zeros_like(stars)
-        if self.use_geo and self.beta_geo > 0:
-            dens, has_geo = self.kde(H, T, t_ref=t_ref)
-            beta = np.where(has_geo, self.beta_geo, 0.0).astype(np.float32)
-        score = zscore(stars, unseen)
-        if beta.any():
-            geo = zscore(np.log(dens + KDE_EPS), unseen)
-            score = (1 - beta[:, None]) * score + beta[:, None] * geo
-        return score.astype(np.float32), stars, dens, beta
-
-    def score_history(self, H: sp.csr_matrix, T: sp.csr_matrix | None = None,
-                      t_ref: float | None = None) -> np.ndarray:
-        return self.score_parts(H, T, t_ref)[0]
-
-    def score(self, uidx: np.ndarray) -> np.ndarray:
-        T = self.split.T[uidx] if self.split.T is not None else None
-        return self.score_history(self.split.X[uidx], T, day_of(self.split.fit_end))  # same t_ref as in fit()
-
-    def predict_for_user(self, H: sp.csr_matrix, T: sp.csr_matrix | None = None, k: int = 20,
-                         t_ref: float | None = None):
-        """Top-``k`` unseen items (CF columns) and their scores for the single history row ``H``."""
-        s = self.score_history(H, T, t_ref)[0].astype(np.float64)
-        s[H.indices] = -np.inf
-        top = np.argsort(-s)[:k]
-        return top, s[top]
-
-    def variant(self, **changes) -> SpatioTemporalHFT:
-        """Shallow copy sharing the fitted arrays with some scoring options changed (e.g. ``beta_geo``)."""
-        m = copy.copy(self)
-        for k, v in changes.items():
-            setattr(m, k, v)
-        return m
+    def _preference(self, H: sp.csr_matrix, T: sp.csr_matrix | None, t_ref: float | None) -> np.ndarray:
+        return self.predict_ratings(H, T, t_ref)

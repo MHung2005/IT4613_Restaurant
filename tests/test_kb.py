@@ -2,6 +2,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from recsys.models.kb import Constraint, Context, KnowledgeBase
 
@@ -50,3 +51,29 @@ def test_open_now_and_critique_cheaper():
     res = kb.critique("d", "cheaper", [], CTX)
     assert {it["business_id"] for it in res["items"]} == {"a", "b", "c"}
 
+
+
+def test_category_vectors_cosine_of_category_sets():
+    from recsys.models.kb import category_vectors
+
+    V = category_vectors([["Pizza", "Italian"], ["Pizza"], ["Sushi"], []])
+    sim = (V @ V[0].T).toarray().ravel()
+    assert sim[0] == pytest.approx(1.0)
+    assert sim[1] == pytest.approx(1 / np.sqrt(2))  # one shared category out of 2 and 1
+    assert sim[2] == 0 and sim[3] == 0  # nothing shared; an empty list gives a zero row, not NaN
+
+
+def test_category_vectors_do_not_depend_on_the_hash_seed():
+    """Set iteration order of strings changes with PYTHONHASHSEED; the vectors (and the ILD metric) must not."""
+    import os
+    import subprocess
+    import sys
+
+    code = ("import hashlib, numpy as np; from recsys.models.kb import category_vectors; "
+            "cats = [['Pizza', 'Bars', 'Italian', 'Wine'], ['Thai', 'Bars', 'Noodles'], ['Italian', 'Pizza'], "
+            "['Wine', 'Noodles', 'Thai', 'Sushi', 'Bars']]; "
+            "V = category_vectors(cats).toarray(); print(hashlib.md5((V @ V.T).tobytes() + V.tobytes()).hexdigest())")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out = {subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, check=True,
+                          env={**os.environ, "PYTHONHASHSEED": str(seed)}).stdout for seed in (1, 2, 3, 4)}
+    assert len(out) == 1

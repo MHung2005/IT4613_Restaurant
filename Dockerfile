@@ -21,7 +21,7 @@ COPY recsys/ recsys/
 COPY backend/ backend/
 COPY --from=web /web/dist frontend/dist
 # Only what the online service needs (see README "Build lại từ dữ liệu gốc" to regenerate):
-COPY data/processed/restaurants.parquet data/processed/users.parquet data/processed/item_context.parquet data/processed/
+COPY data/processed/restaurants.parquet data/processed/users.parquet data/processed/
 COPY artifacts/serving/ artifacts/serving/
 EXPOSE 8000
 CMD [".venv/bin/uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

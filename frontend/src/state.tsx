@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, getToken, setToken, type Meta, type Place, type User } from "./api";
+import { noFilters, type HybridFilters } from "./filters";
 
 type AppState = {
   meta: Meta | null;
@@ -9,6 +10,9 @@ type AppState = {
   setPlace: (p: Place) => void;
   when: string; // "" = now (Philadelphia time), else "YYYY-MM-DDTHH:MM"
   setWhen: (w: string) => void;
+  /** constraints of the hybrid history-based recommenders, shared by the three algorithm pages */
+  filters: HybridFilters;
+  setFilters: (f: HybridFilters) => void;
   login: (token: string, user: User) => void;
   logout: () => void;
   setUser: (u: User) => void;
@@ -25,6 +29,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [place, setPlace] = useState<Place>(DEFAULT_PLACE);
   const [when, setWhen] = useState("");
+  const [filters, setFilters] = useState<HybridFilters>(noFilters());
 
   useEffect(() => {
     api<Meta>("/meta").then(setMeta).catch(() => setMeta(null));
@@ -34,12 +39,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToken(token);
     setUser(u);
     setPlace(u.profile.location); // the area given in the signup form
+    setFilters(noFilters(u.profile.max_km ?? null));
   }, []);
 
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
     setPlace(DEFAULT_PLACE);
+    setFilters(noFilters());
   }, []);
 
   useEffect(() => {
@@ -51,6 +58,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then((u) => {
         setUser(u);
         setPlace(u.profile.location);
+        setFilters(noFilters(u.profile.max_km ?? null));
       })
       .catch(() => setToken(null))
       .finally(() => setReady(true));
@@ -61,8 +69,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(
-    () => ({ meta, user, ready, place, setPlace, when, setWhen, login, logout, setUser, rate }),
-    [meta, user, ready, place, when, login, logout, rate],
+    () => ({ meta, user, ready, place, setPlace, when, setWhen, filters, setFilters, login, logout, setUser, rate }),
+    [meta, user, ready, place, when, filters, login, logout, rate],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -14,10 +14,10 @@ data/
 ├── README.md
 ├── processed.zip              (có thể xoá sau khi giải nén)
 └── processed/
-    ├── interactions.parquet   review (user, nhà hàng, số sao, thời điểm)
-    ├── item_context.parquet   văn bản review/tip của từng nhà hàng (chỉ trước 2019-07-01)
-    ├── restaurants.parquet    thông tin nhà hàng (vị trí, loại món, thuộc tính, giờ mở cửa)
-    └── users.parquet          thông tin người dùng
+    ├── interactions.parquet   review trước 2020-01-01 (user, nhà hàng, số sao, thời điểm)
+    ├── item_text.parquet      văn bản review/tip của từng nhà hàng (chỉ trước 2019-07-01, cho ST-HFT)
+    ├── restaurants.parquet    thông tin nhà hàng (vị trí, loại món, thuộc tính, giờ mở cửa, số review/tip, trích đoạn)
+    └── users.parquet          id và tên người dùng
 ```
 
 Lệnh giải nén (chạy ở thư mục gốc của repo):
@@ -43,7 +43,7 @@ uv run uvicorn backend.app.main:app --port 8000
 
 `artifacts/serving/` không có trên Drive mà phải tự tạo bằng `serving.build` như trên. Các lệnh chạy lâu cần máy
 không chuyển sang chế độ ngủ. Muốn tự tạo lại 4 bảng từ dữ liệu gốc của Yelp thì xem mục 3 của
-[README chính](../README.md).
+[README chính](../README.md). Cấu trúc và vai trò từng trường: [docs/SCHEMA.md](../docs/SCHEMA.md).
 
 Ngoài ra, website tự tạo file `data/app.db` (SQLite: tài khoản và đánh giá trên web) khi chạy lần đầu. File này
 không nằm trên Drive.

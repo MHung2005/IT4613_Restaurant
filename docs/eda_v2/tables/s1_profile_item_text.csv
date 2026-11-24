@@ -1,0 +1,4 @@
+column,dtype,null_pct,n_unique
+business_id,str,0.0,16944
+review_doc,str,0.0,15658
+tip_doc,str,0.0,13884

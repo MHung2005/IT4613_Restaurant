@@ -26,19 +26,16 @@ BOOL_ATTRS = {
     "WheelchairAccessible": "wheelchair",
     "HappyHour": "happy_hour",
     "DogsAllowed": "dogs_allowed",
-    "BusinessAcceptsCreditCards": "credit_cards",
 }
 ENUM_ATTRS = {
     "Alcohol": ("alcohol", {"none": "none", "beer_and_wine": "beer_and_wine", "full_bar": "full_bar"}),
     "WiFi": ("wifi", {"no": "no", "free": "free", "paid": "paid"}),
     "NoiseLevel": ("noise", {"quiet": "quiet", "average": "average", "loud": "loud", "very_loud": "very_loud"}),
-    "RestaurantsAttire": ("attire", {"casual": "casual", "dressy": "dressy", "formal": "formal"}),
 }
 DICT_ATTRS = {
     "Ambience": ("ambience", ["romantic", "intimate", "classy", "hipster", "divey", "touristy", "trendy",
                               "upscale", "casual"]),
     "GoodForMeal": ("meal", ["breakfast", "brunch", "lunch", "dinner", "latenight", "dessert"]),
-    "BusinessParking": ("parking", ["garage", "street", "validated", "lot", "valet"]),
 }
 NOISE_ORDER = {"quiet": 0, "average": 1, "loud": 2, "very_loud": 3}
 

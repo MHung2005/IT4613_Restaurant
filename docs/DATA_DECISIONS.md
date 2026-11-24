@@ -123,3 +123,15 @@ Review trung vị 412 ký tự. Văn bản đại diện của mỗi quán = gh�
 - 33 review có `user_id` không tồn tại trong `user.json` → bỏ.
 - Không có review nào ngoài thang sao 1–5; `business_id` toàn vẹn 100%.
 - Không có ảnh (Yelp Photos là gói tải riêng) → giao diện dùng icon theo category.
+
+## D12. Tinh gọn schema theo các thuật toán đã chốt ✅
+
+Phiên bản cuối chỉ còn 4 phương pháp: dựa trên tri thức, ST-HFT, ST-ALS, ST-LightGCN. Schema được rút gọn theo
+đó (chi tiết từng trường: [SCHEMA.md](SCHEMA.md)):
+
+- `restaurants`: bỏ `parking_*` (5 trường), `attire`, `credit_cards` (không thuật toán nào dùng); thêm `n_reviews`,
+  `n_tips`, `avg_review_stars`, `snippets` (trước đây ở `item_context`) để backend chỉ đọc một bảng quán.
+- `item_context` đổi thành `item_text(business_id, review_doc, tip_doc)`: chỉ ST-HFT đọc, chỉ lúc huấn luyện.
+- `interactions`: chỉ giữ review trước `TEST_END` (2020-01-01). Giao thức phụ về dịch chuyển phân phối (D4) không
+  được triển khai nên phần 2020–2022 không còn dùng.
+- `users`: chỉ còn `user_id`, `name`, và chỉ user có tương tác trong `interactions`; bỏ `yelping_since` (D5).

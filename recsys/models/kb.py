@@ -21,9 +21,28 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import scipy.sparse as sp
 
 from recsys.data.parsing import NOISE_ORDER, is_open_at
-from recsys.models.base import haversine_km
+from recsys.models.spatiotemporal import haversine_km
+
+
+def category_vectors(categories) -> sp.csr_matrix:
+    """L2-normalised multi-hot rows of the restaurants' category lists: ``V @ V[i].T`` is the cosine (Ochiai)
+    similarity of the category sets, used to rank critiques, the "similar restaurants" list and the ILD metric.
+
+    Categories are visited in sorted order, so the column order (and the float32 sums of the cosines) do not depend
+    on Python's per-process string hash seed."""
+    vocab: dict[str, int] = {}
+    rows, cols = [], []
+    for r, cats in enumerate(categories):
+        for c in sorted(set(cats)):
+            rows.append(r)
+            cols.append(vocab.setdefault(c, len(vocab)))
+    V = sp.csr_matrix((np.ones(len(rows), np.float32), (rows, cols)), shape=(len(categories), max(len(vocab), 1)))
+    norms = np.sqrt(np.asarray(V.sum(1)).ravel())
+    return (sp.diags(1.0 / np.maximum(norms, 1.0)) @ V).tocsr().astype(np.float32)
+
 
 BOOL_KEYS = {"takeout", "delivery", "reservations", "outdoor_seating", "good_for_kids", "good_for_groups",
              "has_tv", "wheelchair", "happy_hour", "dogs_allowed", "caters", "table_service", "bike_parking"}
@@ -156,19 +175,34 @@ class KnowledgeBase:
         return np.all(sub == 1.0, axis=1)  # NaN (unknown) fails a required constraint
 
     def filter_mask(self, constraints: list[Constraint], ctx: Context, only_open_business: bool = True,
-                    S: np.ndarray | None = None) -> np.ndarray:
+                    S: np.ndarray | None = None, within: np.ndarray | None = None) -> np.ndarray:
+        """Restaurants passing every required constraint; ``within`` (bool per restaurant) restricts the candidates
+        further, e.g. to the CF universe of a history-based model."""
         S = self.satisfied_matrix(constraints, ctx) if S is None else S
         req = [i for i, c in enumerate(constraints) if c.required]
         mask = self._passes(S, req)
         if only_open_business:
             mask &= self.is_open_biz
+        if within is not None:
+            mask &= within
         return mask
+
+    def soft_share(self, constraints: list[Constraint], S: np.ndarray) -> np.ndarray | None:
+        """Share of the optional constraints each restaurant satisfies (unknown = half credit); None without any."""
+        soft = [i for i, c in enumerate(constraints) if not c.required]
+        if not soft:
+            return None
+        return np.nanmean(np.where(np.isnan(S[:, soft]), 0.5, S[:, soft]), axis=1)
 
     # ----------------------------------------------------------------- relaxation
     def relaxations(self, constraints: list[Constraint], ctx: Context, min_results: int = 5,
-                    max_remove: int = 3, only_open_business: bool = True) -> list[Relaxation]:
+                    max_remove: int = 3, only_open_business: bool = True,
+                    within: np.ndarray | None = None) -> list[Relaxation]:
+        """Minimal relaxations; with ``within`` the result counts only include those candidates."""
         S = self.satisfied_matrix(constraints, ctx)
         base = self.is_open_biz if only_open_business else np.ones(len(self.ids), bool)
+        if within is not None:
+            base = base & within
         req = [i for i, c in enumerate(constraints) if c.required]
         found: list[Relaxation] = []
         minimal_sets: list[set[int]] = []
@@ -188,7 +222,7 @@ class KnowledgeBase:
             for new in self._loosen(c):
                 trial = list(constraints)
                 trial[i] = Constraint(c.key, new, True)
-                n = int(self.filter_mask(trial, ctx, only_open_business).sum())
+                n = int(self.filter_mask(trial, ctx, only_open_business, within=within).sum())
                 if n >= min_results:
                     found.append(Relaxation(change={c.key: new}, n_results=n))
                     break
@@ -197,9 +231,11 @@ class KnowledgeBase:
                                   -x.n_results))
         return found[:6]
 
-    def relaxation_options(self, constraints: list[Constraint], ctx: Context, min_results: int = 5) -> list[dict]:
+    def relaxation_options(self, constraints: list[Constraint], ctx: Context, min_results: int = 5,
+                           within: np.ndarray | None = None) -> list[dict]:
         """:meth:`relaxations` as JSON-ready dicts with a Vietnamese description."""
-        return [asdict(r) | {"text": r.describe(constraints)} for r in self.relaxations(constraints, ctx, min_results)]
+        return [asdict(r) | {"text": r.describe(constraints)}
+                for r in self.relaxations(constraints, ctx, min_results, within=within)]
 
     @staticmethod
     def _loosen(c: Constraint) -> list:
@@ -223,27 +259,25 @@ class KnowledgeBase:
             preferred_price = next((float(c.value) for c in constraints if c.key == "price_max"), 2.0)
         u_price = np.where(np.isnan(self.price), 0.5, 1 - np.abs(self.price - preferred_price) / 3)
         S = self.satisfied_matrix(constraints, ctx) if S is None else S
-        soft = [i for i, c in enumerate(constraints) if not c.required]
-        u_soft = np.nanmean(np.where(np.isnan(S[:, soft]), 0.5, S[:, soft]), axis=1) if soft \
-            else np.zeros(len(self.ids))
+        u_soft = self.soft_share(constraints, S)
+        u_soft = np.zeros(len(self.ids)) if u_soft is None else u_soft
         total = sum(w.values())
         return (w["distance"] * u_dist + w["rating"] * u_rating + w["popularity"] * self.logpop
                 + w["price"] * u_price + w["soft"] * u_soft) / total
 
     # ----------------------------------------------------------------- search & critique
     def search(self, constraints: list[Constraint], ctx: Context, k: int = 20,
-               weights: dict[str, float] | None = None, min_results: int = 5,
-               candidates: np.ndarray | None = None) -> dict:
+               weights: dict[str, float] | None = None, min_results: int = 5) -> dict:
+        """Top-``k`` restaurants by utility among those passing the required constraints, with the minimal
+        relaxations when fewer than ``min_results`` pass."""
         S = self.satisfied_matrix(constraints, ctx)
         mask = self.filter_mask(constraints, ctx, S=S)
-        if candidates is not None:
-            mask &= candidates
         util = self.utility(constraints, ctx, weights, S=S)
         idx = np.where(mask)[0]
         order = idx[np.argsort(-util[idx])][:k]
         res = {"total": int(mask.sum()), "items": [self._explain(i, constraints, S, util, ctx) for i in order],
                "relaxations": []}
-        if res["total"] < min_results:
+        if res["total"] < min_results and constraints:
             res["relaxations"] = self.relaxation_options(constraints, ctx, min_results)
         return res
 
@@ -258,7 +292,7 @@ class KnowledgeBase:
 
     def critique(self, reference: str, direction: str, constraints: list[Constraint], ctx: Context,
                  similarity: np.ndarray | None = None, k: int = 20) -> dict:
-        """Unit critique relative to a reference restaurant; ``similarity`` = content similarity to it."""
+        """Unit critique relative to a reference restaurant; ``similarity`` = category similarity to it."""
         ri = int(self.pos.get_loc(reference))
         d = haversine_km(ctx.lat, ctx.lon, self.lat, self.lon)
         cond = {

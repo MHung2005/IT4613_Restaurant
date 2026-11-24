@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from recsys.config import COLD_USER_MAX, LIKE_THRESHOLD, SEED
+from recsys.config import COLD_USER_MAX
 from recsys.data.dataset import Split
 from recsys.eval import metrics as M
 from recsys.models.base import Recommender, mask_seen
@@ -24,19 +24,11 @@ def user_group(n_hist: np.ndarray) -> np.ndarray:
 
 
 class Evaluator:
-    def __init__(self, split: Split, ks: tuple[int, ...] = (10, 20), max_users: int | None = None,
-                 item_vecs: np.ndarray | None = None, relevant_only: bool = True, batch_size: int = 1024):
+    def __init__(self, split: Split, ks: tuple[int, ...] = (10, 20), item_vecs: np.ndarray | None = None,
+                 batch_size: int = 1024):
         self.split, self.ks, self.batch_size = split, ks, batch_size
-        t = split.target
-        t = t[(t.uidx >= 0) & (t.iidx >= 0)]
-        if relevant_only:
-            t = t[t.stars >= LIKE_THRESHOLD]
-        seen = np.asarray(split.X[t.uidx.to_numpy(), t.iidx.to_numpy()]).ravel()
-        t = t[seen == 0]
+        t = split.heldout(liked_only=True)
         users = np.sort(t.uidx.unique())
-        if max_users and len(users) > max_users:
-            users = np.sort(np.random.default_rng(SEED).choice(users, max_users, replace=False))
-            t = t[t.uidx.isin(users)]
         self.users = users
         pos = pd.Index(users).get_indexer(t.uidx)
         self.gt = sp.csr_matrix((np.ones(len(t), np.float32), (pos, t.iidx.to_numpy())),
@@ -87,5 +79,4 @@ class Evaluator:
             row[f"recall@20_{g}"] = df.loc[df.group == g, "recall@20"].mean()
         row["coverage@10"] = len(np.unique(top10)) / self.split.n_items
         row["seconds"] = elapsed
-        self.last_topk = topk
         return row, df

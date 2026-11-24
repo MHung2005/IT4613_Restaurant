@@ -1,5 +1,5 @@
 table,rows,columns,memory_MB,cells_null_pct
-restaurants,16944,52,24.1,25.1
-users,370225,3,18.1,0.0
-interactions,1320592,5,124.7,0.0
-item_context,16944,7,174.3,1.09
+restaurants,16944,49,22.9,24.46
+users,321734,2,13.3,0.0
+interactions,1145567,5,108.2,0.0
+item_text,16944,3,171.9,0.0

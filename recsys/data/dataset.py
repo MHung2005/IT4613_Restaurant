@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from recsys.config import CUTOFF, MIN_ITEM_TRAIN, TABLES, TEST_END
+from recsys.config import CUTOFF, LIKE_THRESHOLD, MIN_ITEM_TRAIN, TABLES, TEST_END
 
 
 @lru_cache(maxsize=1)
@@ -29,8 +29,9 @@ def load_restaurants() -> pd.DataFrame:
 
 
 @lru_cache(maxsize=1)
-def load_item_context() -> pd.DataFrame:
-    return pd.read_parquet(TABLES["item_context"])
+def load_item_text() -> pd.DataFrame:
+    """Review and tip documents per restaurant (text written before ``CUTOFF``), used to train ST-HFT."""
+    return pd.read_parquet(TABLES["item_text"])
 
 
 @dataclass
@@ -67,6 +68,30 @@ class Split:
 
     def user_counts(self) -> np.ndarray:
         return np.diff(self.X.indptr)
+
+    def heldout(self, liked_only: bool = True) -> pd.DataFrame:
+        """Target reviews of fit-period users on universe items they had not rated before ``fit_end`` (D4);
+        ``liked_only`` keeps the relevant ones (``stars >= LIKE_THRESHOLD``)."""
+        t = self.target[(self.target.uidx >= 0) & (self.target.iidx >= 0)]
+        if liked_only:
+            t = t[t.stars >= LIKE_THRESHOLD]
+        seen = np.asarray(self.X[t.uidx.to_numpy(), t.iidx.to_numpy()]).ravel()
+        return t[seen == 0]
+
+    # columns of ``target`` kept in the serving artifact
+    ARTIFACT_TARGET_COLUMNS = ["user_id", "business_id", "stars", "date", "uidx", "iidx"]
+
+    def to_artifact(self) -> dict:
+        """Plain dict pickled as ``artifacts/serving/split.pkl`` (read back by :meth:`from_artifact`)."""
+        return {"users": self.users, "items": self.items, "X": self.X, "T": self.T,
+                "item_lat": self.item_lat, "item_lon": self.item_lon,
+                "fit_end": self.fit_end, "target_end": self.target_end,
+                "target": self.target[self.ARTIFACT_TARGET_COLUMNS]}
+
+    @classmethod
+    def from_artifact(cls, d: dict) -> Split:
+        return cls(fit_end=d["fit_end"], target_end=d["target_end"], target=d["target"], users=d["users"],
+                   items=d["items"], X=d["X"], T=d["T"], item_lat=d["item_lat"], item_lon=d["item_lon"])
 
 
 @lru_cache(maxsize=1)

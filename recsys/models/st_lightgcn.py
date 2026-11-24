@@ -8,8 +8,9 @@
   applied to the gradient w.r.t. ``E``): no PyTorch dependency, and the fitted model only keeps the
   ``item_embeddings`` matrix, so online scoring is a few NumPy products.
 * **Fold-in** (any user, no retraining). ``e_u = normalize(sum_i w_ui e_i)`` over the positive interactions of the
-  history, ``w_ui = r_ui * w_time(t_ui)`` with the time-decay of :mod:`recsys.models.st_hft`; ``use_stars=False``
-  drops the star factor and ``use_time=False`` the decay (each factor becomes 1). Score: ``p_hat = e_u . e_i``.
+  history, ``w_ui = r_ui * w_time(t_ui)`` with the time-decay of :mod:`recsys.models.spatiotemporal`;
+  ``use_stars=False`` drops the star factor and ``use_time=False`` the decay (each factor becomes 1).
+  Score: ``p_hat = e_u . e_i``.
   Note: the user vector is the normalised mean of the liked restaurants' vectors (a fold-in), *not* a user
   embedding learned through the propagation as in the original LightGCN (He et al., SIGIR 2020).
 * **Space and fusion**: :class:`recsys.models.spatiotemporal.SpatioTemporalScoring`
@@ -28,11 +29,10 @@ import scipy.sparse as sp
 from scipy.special import expit
 
 import recsys  # noqa: F401  (before numpy-heavy imports in entry points: BLAS thread settings)
-from recsys.config import LIKE_THRESHOLD, SEED, ST_LIGHTGCN
+from recsys.config import LIKE_THRESHOLD, SEED, ST_SHARED
 from recsys.data.dataset import Split
 from recsys.models.base import Recommender
-from recsys.models.spatiotemporal import SpatioTemporalScoring
-from recsys.models.st_hft import ages_since, row_days, to_km_plane
+from recsys.models.spatiotemporal import SpatioTemporalScoring, ages_since, liked, row_days, to_km_plane
 
 
 def normalized_adjacency(B: sp.csr_matrix) -> sp.csr_matrix:
@@ -77,8 +77,8 @@ class SpatioTemporalLightGCN(SpatioTemporalScoring, Recommender):
     name = "ST-LightGCN"
 
     def __init__(self, dim: int = 64, layers: int = 3, epochs: int = 30, batch_size: int = 32768, lr: float = 0.01,
-                 reg: float = 1e-4, half_life_days: float = ST_LIGHTGCN["half_life_days"],
-                 kde_bandwidth_km: float = ST_LIGHTGCN["kde_bandwidth_km"], beta_geo: float = ST_LIGHTGCN["beta_geo"],
+                 reg: float = 1e-4, half_life_days: float = ST_SHARED["half_life_days"],
+                 kde_bandwidth_km: float = ST_SHARED["kde_bandwidth_km"], beta_geo: float = ST_SHARED["beta_geo"],
                  use_time: bool = True, use_geo: bool = True, use_stars: bool = True, seed: int = SEED,
                  verbose: bool = False):
         self.dim, self.layers, self.epochs = dim, layers, epochs
@@ -142,6 +142,11 @@ class SpatioTemporalLightGCN(SpatioTemporalScoring, Recommender):
         self.split = None
         return self
 
+    @property
+    def item_vectors(self) -> np.ndarray:
+        """Item vectors of the preference model (the graph embeddings): the web app explains with their cosine."""
+        return self.item_embeddings
+
     # ------------------------------------------------------------------ fold-in
     def fold_in(self, H: sp.csr_matrix, T: sp.csr_matrix | None = None, t_ref: float | None = None) -> np.ndarray:
         """``e_u = normalize(sum_i w_ui e_i)`` over the positive interactions of every row of ``H`` (all of them
@@ -156,9 +161,7 @@ class SpatioTemporalLightGCN(SpatioTemporalScoring, Recommender):
             if e == s:
                 continue
             idx, stars = H.indices[s:e], H.data[s:e].astype(np.float64)
-            keep = stars >= LIKE_THRESHOLD
-            if not keep.any():
-                keep[:] = True
+            keep = liked(stars)
             w = (stars[keep] if self.use_stars else 1.0) * self.time_weight(ages_since(days[s:e], t_ref))[keep]
             vec = w @ E[idx[keep]]
             out[r] = vec / (np.linalg.norm(vec) + 1e-12)

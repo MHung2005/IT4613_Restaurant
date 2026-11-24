@@ -24,7 +24,7 @@ export default function Register() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) nav("/cf-basic", { replace: true });
+    if (user) nav("/st-hft", { replace: true });
   }, [user, nav]);
 
   const next = async (e: React.FormEvent) => {
@@ -52,7 +52,7 @@ export default function Register() {
     try {
       const r = await api<AuthResp>("/auth/register", { body: { name, email, password, profile, ratings: rated } });
       login(r.token, r.user);
-      nav("/cf-basic");
+      nav("/st-hft");
     } catch (err) {
       setError((err as Error).message);
       if ((err as Error).message.includes("Email")) setStep(0);
@@ -67,7 +67,7 @@ export default function Register() {
       <h1 className="text-3xl font-extrabold tracking-tight">Đăng ký tài khoản</h1>
       <p className="mt-2 text-[15px] text-muted">
         Các câu trả lời dưới đây là dữ liệu đầu vào để gợi ý cho bạn ngay từ lần đầu: sở thích dùng cho gợi ý dựa trên tri thức,
-        các quán bạn chấm dùng cho lọc cộng tác và gợi ý dựa trên nội dung.
+        các quán bạn chấm là lịch sử cho ba mô hình không-thời gian (ST_HFT, ST_ALS, ST_LightGCN).
       </p>
       <ol className="mt-5 flex gap-2 text-sm" aria-label="Các bước">
         {STEPS.map((s, i) => (

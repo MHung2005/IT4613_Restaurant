@@ -13,11 +13,11 @@ def topk_from_scores(scores: np.ndarray, k: int) -> np.ndarray:
     return np.take_along_axis(part, order, axis=1)
 
 
-def hits_matrix(topk: np.ndarray, relevant: list[set[int]] | list[np.ndarray]) -> np.ndarray:
+def hits_matrix(topk: np.ndarray, relevant: list[np.ndarray]) -> np.ndarray:
     """Boolean (n_users x K): is the item at rank r relevant for the user."""
     out = np.zeros(topk.shape, dtype=bool)
     for r, rel in enumerate(relevant):
-        out[r] = np.isin(topk[r], np.fromiter(rel, dtype=np.int64) if isinstance(rel, set) else rel)
+        out[r] = np.isin(topk[r], rel)
     return out
 
 
@@ -58,11 +58,6 @@ def intra_list_diversity(topk: np.ndarray, item_vecs: np.ndarray) -> np.ndarray:
     k = topk.shape[1]
     off = (sim.sum(axis=(1, 2)) - np.trace(sim, axis1=1, axis2=2)) / (k * (k - 1))
     return 1.0 - off
-
-
-def rmse_mae(pred: np.ndarray, true: np.ndarray) -> tuple[float, float]:
-    err = np.asarray(pred, dtype=np.float64) - np.asarray(true, dtype=np.float64)
-    return float(np.sqrt(np.mean(err**2))), float(np.mean(np.abs(err)))
 
 
 def paired_bootstrap(a: np.ndarray, b: np.ndarray, n_boot: int = 1000, seed: int = 42, chunk: int = 100) -> dict:

@@ -85,8 +85,9 @@ def test_kde_prefers_items_near_liked_cluster(model):
 
 
 def test_beta_zero_without_history(model):
-    score, stars, dens, beta = model.score_parts(sp.csr_matrix((1, N_ITEMS), dtype=np.float32))
-    assert beta[0] == 0 and np.isfinite(score).all()
+    empty = sp.csr_matrix((1, N_ITEMS), dtype=np.float32)
+    parts = model.score_parts(empty)
+    assert not parts.has_geo[0] and np.isfinite(model.fuse(parts, empty)).all()
 
 
 def test_offline_score_uses_split_history(model):
@@ -99,17 +100,12 @@ def _fake_service(model):
     from recsys.serving.service import RecService
 
     split = model.split
-    s = RecService.__new__(RecService)
-    s.split, s.models = split, {"STHFT": model}
-    s.rest = pd.DataFrame({
+    rest = pd.DataFrame({
         "business_id": split.items, "name": [f"R{i}" for i in range(N_ITEMS)],
         "categories": [["Pizza"] if i < 20 else ["Sushi"] for i in range(N_ITEMS)],
         "yelp_stars": 4.0, "yelp_review_count": 10, "price": 2.0, "address": "x", "city": "Philadelphia",
-        "latitude": split.item_lat, "longitude": split.item_lon, "hours": None, "is_open": 1})
-    s.rpos, s.upos = pd.Index(split.items), pd.Index(split.items)
-    s.item_rest_row = np.arange(N_ITEMS)
-    s.user_pos = pd.Index(split.users)
-    return s
+        "latitude": split.item_lat, "longitude": split.item_lon, "hours": None, "hours_json": None, "is_open": True})
+    return RecService(split, {"STHFT": model}, rest)
 
 
 def test_recommend_endpoint_end_to_end(model, tmp_path, monkeypatch):

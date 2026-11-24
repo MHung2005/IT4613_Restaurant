@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { api, type ConstraintIn, type Restaurant } from "../api";
+import { api, type ConstraintIn, type Relaxation, type Restaurant } from "../api";
 import { ContextSentence, Empty, MapPanel, RestaurantItem, Spinner } from "../components";
 import { useApp } from "../state";
 
-type Relaxation = { remove: string[]; change: Record<string, unknown>; n_results: number; text: string };
 type SearchResp = { total: number; items: Restaurant[]; relaxations: Relaxation[] };
 
 const FLAGS: { key: string; label: string }[] = [

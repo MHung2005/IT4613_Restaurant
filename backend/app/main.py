@@ -52,7 +52,7 @@ LOCATIONS = [
 async def lifespan(app: FastAPI):
     appdb.init_db()
     t0 = time.time()
-    STATE["svc"] = RecService()
+    STATE["svc"] = RecService.load()
     STATE["load_seconds"] = round(time.time() - t0, 1)
     yield
 
@@ -240,51 +240,20 @@ def rate(business_id: str, body: RateIn, account: dict = Depends(current_account
     return account_out(db, account)
 
 
-def history(db: sqlite3.Connection, account: dict):
-    """History row scored by the recommenders: Yelp history (demo accounts) overridden by website ratings."""
-    return svc().history(appdb.ratings(db, account["id"]), account["yelp_user_id"])
-
-
 def history_timed(db: sqlite3.Connection, account: dict):
-    """Same history with the review times (web ratings: ``created_at``; Yelp history: review dates)."""
+    """History row scored by the recommenders: Yelp history (demo accounts) overridden by website ratings, with
+    the review times (web ratings: ``created_at``; Yelp history: review dates)."""
     return svc().history_timed(appdb.ratings_timed(db, account["id"]), account["yelp_user_id"])  # (H, T, t_ref)
 
 
 @app.get("/api/me/history")
 def my_history(lat: float = CITY_CENTER[0], lon: float = CITY_CENTER[1], account: dict = Depends(current_account),
                db: sqlite3.Connection = Depends(get_db)):
-    H = history(db, account)
+    H, _, _ = history_timed(db, account)
     return {"n_history": int(H.nnz), "history": svc().user_history(H, Request(lat, lon))}
 
 
 # ---------------------------------------------------------------------------- history-based algorithms (login)
-
-
-class RecommendIn(BaseModel):
-    lat: float = CITY_CENTER[0]
-    lon: float = CITY_CENTER[1]
-    max_km: float | None = Field(default=None, gt=0)
-    k: int = Field(default=20, ge=1, le=50)
-
-
-@app.post("/api/recommend/{algo}")
-def recommend(algo: str, body: RecommendIn, account: dict = Depends(current_account),
-              db: sqlite3.Connection = Depends(get_db)):
-    if algo not in ALGORITHMS:
-        raise HTTPException(404, f"Thuật toán không tồn tại: {algo}")
-    if ALGORITHMS[algo]["model"] not in svc().models:
-        raise HTTPException(503, f"Mô hình {algo} chưa có trong artifacts; chạy lại recsys.serving.build")
-    t0 = time.time()
-    if ALGORITHMS[algo].get("timed", False):
-        H, T, t_ref = history_timed(db, account)  # fold-in with time-decay needs the time of every rating
-    else:
-        H, T, t_ref = history(db, account), None, None
-    out = svc().recommend(algo, H, Request(body.lat, body.lon), body.k, body.max_km, account["yelp_user_id"], T,
-                          t_ref)
-    return out | {"ms": round(1000 * (time.time() - t0))}
-
-
-# ---------------------------------------------------------------------------- knowledge-based (login)
 
 
 class ConstraintIn(BaseModel):
@@ -295,6 +264,35 @@ class ConstraintIn(BaseModel):
 
 def to_constraints(items: list[ConstraintIn]) -> list[Constraint]:
     return [Constraint(c.key, c.value, c.required) for c in items]
+
+
+class RecommendIn(BaseModel):
+    lat: float = CITY_CENTER[0]
+    lon: float = CITY_CENTER[1]
+    max_km: float | None = Field(default=None, gt=0)
+    k: int = Field(default=20, ge=1, le=50)
+    # hybrid: knowledge-based constraints (required = filter, optional = small boost), ranked by the model
+    constraints: list[ConstraintIn] = []
+    when: str | None = None  # local time for "open_now"; default = now
+
+
+@app.post("/api/recommend/{algo}")
+def recommend(algo: str, body: RecommendIn, account: dict = Depends(current_account),
+              db: sqlite3.Connection = Depends(get_db)):
+    if algo not in ALGORITHMS:
+        raise HTTPException(404, f"Thuật toán không tồn tại: {algo}")
+    t0 = time.time()
+    H, T, t_ref = history_timed(db, account)  # fold-in with time-decay needs the time of every rating
+    req = Request(body.lat, body.lon, parse_when(body.when))
+    try:
+        out = svc().recommend(algo, H, req, body.k, body.max_km, account["yelp_user_id"], T, t_ref,
+                              to_constraints(body.constraints))
+    except (ValueError, TypeError, KeyError) as e:  # malformed constraint value
+        raise HTTPException(400, f"Ràng buộc không hợp lệ: {e}") from e
+    return out | {"ms": round(1000 * (time.time() - t0))}
+
+
+# ---------------------------------------------------------------------------- knowledge-based (login)
 
 
 class SearchIn(BaseModel):

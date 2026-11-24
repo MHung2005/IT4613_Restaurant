@@ -6,9 +6,8 @@ import pytest
 import scipy.sparse as sp
 
 from recsys.data.dataset import Split
-from recsys.models.mf import ALS
+from recsys.models.spatiotemporal import KDE_EPS, ScoreParts, zscore
 from recsys.models.st_als import SpatioTemporalALS
-from recsys.models.st_hft import KDE_EPS, zscore
 
 N_USERS, N_ITEMS, F = 80, 30, 4
 CUTOFF = pd.Timestamp("2019-07-01")
@@ -34,21 +33,21 @@ def synthetic():
     return split
 
 
-def fitted_als(split):
-    """An ALS whose item factors come from an SVD of the binary matrix (the ``implicit`` library is not needed)."""
+def item_factors(split):
+    """Item factors from an SVD of the binary matrix (stand-in for ALS: the ``implicit`` library is not needed)."""
     B = (split.X > 0).astype(np.float64).toarray()
     _, s, vt = np.linalg.svd(B, full_matrices=False)
-    als = ALS(factors=F, alpha=20.0, reg=0.05)
-    als.V = (vt[:F].T * np.sqrt(s[:F])).astype(np.float32)
-    als.V[29] = als.V[28]  # exact duplicate -> tied scores
-    return als
+    V = (vt[:F].T * np.sqrt(s[:F])).astype(np.float32)
+    V[29] = V[28]  # exact duplicate -> tied scores
+    return V
 
 
 @pytest.fixture(scope="module")
 def parts():
     split = synthetic()
-    als = fitted_als(split)
-    return split, als, SpatioTemporalALS(als=als, half_life_days=365.0).fit(split)
+    V = item_factors(split)
+    return split, V, SpatioTemporalALS(factors=F, alpha=20.0, reg=0.05, half_life_days=365.0,
+                                       item_factors=V).fit(split)
 
 
 def row(items, stars=5.0):
@@ -81,15 +80,18 @@ def test_recent_interactions_outweigh_old_ones(parts):
 
 
 def test_without_time_decay_it_is_plain_als_fold_in(parts):
-    _, als, m = parts
+    _, V, m = parts
     H = row([0, 3, 15])
-    np.testing.assert_allclose(m.variant(use_time=False).fold_in(H), als.fold_in(H), atol=1e-8)
+    Y = V.astype(np.float64)
+    Yi, c = Y[H.indices], np.full(H.nnz, 1 + m.alpha)  # one ALS half-step with constant confidence 1 + alpha
+    expected = np.linalg.solve(Y.T @ Y + m.reg * np.eye(F) + Yi.T @ ((c - 1)[:, None] * Yi), Yi.T @ c)
+    np.testing.assert_allclose(m.variant(use_time=False).fold_in(H)[0], expected, atol=1e-8)
 
 
 def test_kde_boosts_nearby_venues(parts):
     split, _, m = parts
     H = row([15, 16, 17])  # east
-    dens = m.area_fit(H)[0]
+    dens = m.kde(H)[0][0]
     assert dens[18:28].mean() > 100 * dens[1:14].mean()
     assert dens.max() <= 1.0 + 1e-6
     geo = m.variant(beta_geo=0.9).score_history(H, None)[0]
@@ -100,13 +102,13 @@ def test_kde_boosts_nearby_venues(parts):
 def test_z_score_fusion(parts):
     _, _, m = parts
     H = row([15, 16, 17])
-    pref, log_kde = m.score_parts(H)
+    pref, log_kde = m.score_parts(H)[:2]
     assert pref.shape == log_kde.shape == (1, N_ITEMS)
     unseen = np.ones(pref.shape, dtype=bool)
     unseen[0, H.indices] = False
     expected = (1 - m.beta_geo) * zscore(pref, unseen) + m.beta_geo * zscore(log_kde, unseen)
     np.testing.assert_allclose(m.score_history(H), expected, atol=1e-5)
-    np.testing.assert_allclose(log_kde, np.log(m.area_fit(H) + KDE_EPS), atol=1e-5)
+    np.testing.assert_allclose(log_kde, np.log(m.kde(H)[0] + KDE_EPS), atol=1e-5)
     # unseen items are standardised
     z = m.variant(use_geo=False).score_history(H)[0][unseen[0]]
     assert abs(z.mean()) < 1e-5 and abs(z.std() - 1) < 1e-3
@@ -124,10 +126,11 @@ def test_fuse_matches_st_hft_formula(parts):
     H = sp.csr_matrix(np.array([[0, 5] + [0] * (N_ITEMS - 2), [5] + [0] * (N_ITEMS - 1)], dtype=np.float32))
     unseen = np.ones((2, N_ITEMS), dtype=bool)
     unseen[0, 1] = unseen[1, 0] = False
-    beta = np.array([m.beta_geo, 0.0], dtype=np.float32)[:, None]  # what SpatioTemporalHFT.score_parts computes
+    parts = ScoreParts(pref, log_kde, np.exp(log_kde), np.array([True, False]))
+    beta = np.array([m.beta_geo, 0.0])[:, None]
     expected = (1 - beta) * zscore(pref, unseen) + beta * zscore(log_kde, unseen)
-    np.testing.assert_allclose(m.fuse(pref, log_kde, H), expected, atol=1e-5)
-    np.testing.assert_allclose(m.fuse(pref, log_kde, H)[1], zscore(pref, unseen)[1], atol=1e-5)
+    np.testing.assert_allclose(m.fuse(parts, H), expected, atol=1e-5)
+    np.testing.assert_allclose(m.fuse(parts, H)[1], zscore(pref, unseen)[1], atol=1e-5)
 
 
 def test_deterministic_tie_breaking(parts):
@@ -141,18 +144,13 @@ def test_deterministic_tie_breaking(parts):
     assert pos[28] < pos[29]  # ... and the lower index wins
 
 
-def test_compact_and_attach_round_trip(parts):
-    split, als, m = parts
+def test_compact_pickle_round_trip(parts):
+    _, _, m = parts
     H, T = row([15, 16, 17]), None
     before = m.score_history(H, T)
-    full_size = len(pickle.dumps(m.variant()))
     lean = pickle.loads(pickle.dumps(m.variant().compact()))
-    assert lean.V is None and lean.split is None
-    assert len(pickle.dumps(lean)) < full_size  # the item factors are not stored twice
-    lean.attach(als)
-    np.testing.assert_allclose(lean.score_history(H, T), before, atol=1e-6)
-    with pytest.raises(ValueError):
-        lean.attach(ALS(factors=F))  # an unfitted ALS cannot be shared
+    assert lean.split is None and lean._gram is None and lean.V is not None  # the item factors are kept
+    np.testing.assert_allclose(lean.score_history(H, T), before, atol=1e-6)  # Gram matrix recomputed on demand
 
 
 def test_offline_score_uses_split_history(parts):
@@ -169,17 +167,13 @@ def test_recommend_endpoint_end_to_end(parts, tmp_path, monkeypatch):
     from backend.app.auth import make_token
     from recsys.serving.service import RecService
 
-    split, als, m = parts
-    svc = RecService.__new__(RecService)
-    svc.split, svc.models = split, {"ALS": als, "STALS": m.variant()}
-    svc.rest = pd.DataFrame({
+    split, V, m = parts
+    rest = pd.DataFrame({
         "business_id": split.items, "name": [f"R{i}" for i in range(N_ITEMS)],
         "categories": [["Pizza"] if i < 15 else ["Sushi"] for i in range(N_ITEMS)],
         "yelp_stars": 4.0, "yelp_review_count": 10, "price": 2.0, "address": "x", "city": "Philadelphia",
-        "latitude": split.item_lat, "longitude": split.item_lon, "hours": None, "is_open": 1})
-    svc.rpos, svc.upos, svc.user_pos = pd.Index(split.items), pd.Index(split.items), pd.Index(split.users)
-    svc.item_rest_row = np.arange(N_ITEMS)
-    svc.als_unit = als.V / (np.linalg.norm(als.V, axis=1, keepdims=True) + 1e-9)
+        "latitude": split.item_lat, "longitude": split.item_lon, "hours": None, "hours_json": None, "is_open": True})
+    svc = RecService(split, {"STALS": m.variant()}, rest)
 
     monkeypatch.setattr(appdb, "DB_PATH", tmp_path / "app.db")
     appdb.init_db()
@@ -208,7 +202,7 @@ def test_area_fit_level_follows_distance_in_bandwidth_units(parts):
 
     _, _, m = parts
     H = row([0, 3, 15, 28])  # liked places scattered over both areas
-    dens = m.area_fit(H)[0]
+    dens = m.kde(H)[0][0]
     h = 0.05  # small bandwidth so that all three levels occur among the synthetic items
     levels = set()
     for j in range(N_ITEMS):

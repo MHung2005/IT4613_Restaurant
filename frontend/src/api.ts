@@ -24,14 +24,21 @@ export type Restaurant = {
   area_fit?: { value: number; percentile: number; level: "high" | "mid" | "low"; label: string; km_to_usual: number };
 };
 
-export type AlgoKey = "cf_basic" | "cf_advanced" | "content" | "st_hft" | "st_als" | "st_lightgcn";
+export type AlgoKey = "st_hft" | "st_als" | "st_lightgcn";
 
 export type AlgoInfo = { title: string; method: string; description: string };
+
+/** A minimal relaxation of the required constraints (knowledge base), with its Vietnamese description. */
+export type Relaxation = { remove: string[]; change: Record<string, unknown>; n_results: number; text: string };
 
 export type Recommendation = AlgoInfo & {
   algorithm: AlgoKey;
   n_history: number;
   items: Restaurant[];
+  /** hybrid: restaurants of the model's universe (minus the history) that pass every required constraint */
+  n_candidates: number;
+  constraints: { key: string; label: string; required: boolean }[];
+  relaxations: Relaxation[];
   hits?: number;
   n_future_likes?: number;
   ms: number;

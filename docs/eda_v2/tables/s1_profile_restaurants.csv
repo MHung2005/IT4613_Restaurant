@@ -3,7 +3,7 @@ business_id,str,0.0,16944.0
 name,str,0.0,13088.0
 address,str,0.0,13331.0
 city,str,0.0,487.0
-state,str,0.0,4.0
+state,str,0.0,3.0
 postal_code,str,0.0,366.0
 latitude,float64,0.0,15998.0
 longitude,float64,0.0,15756.0
@@ -25,11 +25,9 @@ table_service,object,65.69,2.0
 wheelchair,object,76.62,2.0
 happy_hour,object,78.72,2.0
 dogs_allowed,object,82.88,2.0
-credit_cards,object,9.28,2.0
 alcohol,str,23.16,3.0
 wifi,str,28.85,3.0
 noise,str,33.75,4.0
-attire,str,25.44,3.0
 ambience_romantic,object,28.16,2.0
 ambience_intimate,object,29.59,2.0
 ambience_classy,object,28.59,2.0
@@ -45,9 +43,8 @@ meal_lunch,object,53.64,2.0
 meal_dinner,object,51.13,2.0
 meal_latenight,object,54.88,2.0
 meal_dessert,object,55.31,2.0
-parking_garage,object,16.4,2.0
-parking_street,object,17.26,2.0
-parking_validated,object,16.38,2.0
-parking_lot,object,15.62,2.0
-parking_valet,object,13.64,2.0
 price,float64,15.14,4.0
+n_reviews,int64,0.0,662.0
+n_tips,int64,0.0,177.0
+avg_review_stars,float64,7.6,5217.0
+snippets,object,0.0,
