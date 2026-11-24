@@ -20,7 +20,7 @@ HFT_COMMON = {"K": ST_HFT["K"], "lambda_text": ST_HFT["lambda_text"], "reg": 5.0
 # Item-kNN keeps the settings of the earlier version; HFT / ST-HFT are not tuned on a validation period yet.
 PARAMS = {
     "Popularity": {},
-    "ItemKNN": {"k": 200, "shrink": 10.0, "similarity": "cosine"},
+    "ItemKNN": {"k": 200, "shrink": 10.0},
     "HFT": dict(HFT_COMMON),
     "STHFT": {**HFT_COMMON, "half_life_days": ST_HFT["half_life_days"], "kde_bandwidth_km": ST_HFT["kde_bandwidth_km"],
               "beta_geo": ST_HFT["beta_geo"], "alpha": 15.0, "pivot": 3.0},

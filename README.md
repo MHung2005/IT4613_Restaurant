@@ -7,7 +7,7 @@ thay bước xếp hạng của bước trước. Chọn qua thanh điều hư�
 | Tab | Phương pháp | Động lực | Cài đặt |
 |---|---|---|---|
 | 1 · Dựa trên tri thức | Lọc ràng buộc 3 giá trị → nới lỏng tối thiểu → xếp hạng MAUT → critiquing | người dùng mới có nhu cầu tường minh | `recsys/models/kb.py` |
-| 2 · Hybrid Item-kNN | Lọc ràng buộc tri thức → xếp hạng bằng Item-kNN (cosine giữa các quán, shrinkage) | MAUT dùng trọng số đặt tay; Item-kNN cá nhân hoá theo lịch sử | `recsys/models/knn.py` |
+| 2 · Hybrid Item-kNN | Lọc ràng buộc tri thức → xếp hạng bằng Item-kNN trên ma trận số sao 1–5 (cosine giữa các cột sao của quán, shrinkage; điểm = Σ sim · số sao) | MAUT dùng trọng số đặt tay; Item-kNN cá nhân hoá theo lịch sử | `recsys/models/knn.py` |
 | 3 · Hybrid HFT | Lọc ràng buộc tri thức → xếp hạng bằng HFT thuần (MF + chủ đề review, MSE không trọng số) | Item-kNN bỏ qua nội dung review | `recsys/models/st_hft.py` (`HFT`) |
 | 4 · Hybrid ST-HFT | Lọc ràng buộc tri thức → xếp hạng bằng HFT + trọng số tin cậy + Time-Decay + KDE 2D (trộn z-score) | HFT là mô hình tĩnh, không biết thói quen theo thời gian và vị trí | `recsys/models/st_hft.py` (`SpatioTemporalHFT`) |
 

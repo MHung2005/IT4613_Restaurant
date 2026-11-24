@@ -19,12 +19,6 @@ from recsys.data.dataset import Split
 from recsys.models.spatiotemporal import ScoreParts, unseen_mask, zscore
 
 
-def to_binary(H: sp.csr_matrix) -> sp.csr_matrix:
-    B = H.copy().astype(np.float32)
-    B.data = np.ones_like(B.data)
-    return B
-
-
 def mask_seen(scores: np.ndarray, H: sp.csr_matrix, value: float = -np.inf) -> np.ndarray:
     """Set ``scores[r, i] = value`` for every item ``i`` in history row ``r`` (in place; returns ``scores``)."""
     rows = np.repeat(np.arange(H.shape[0]), np.diff(H.indptr))

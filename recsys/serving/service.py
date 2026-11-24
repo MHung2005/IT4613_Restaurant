@@ -44,9 +44,10 @@ ALGORITHMS = {
         "model": "ItemKNN", "title": "Hybrid Item-kNN",
         "method": "Lọc ràng buộc tri thức + xếp hạng bằng lọc cộng tác Item-kNN",
         "description": "Bước xếp hạng MAUT của gợi ý dựa trên tri thức dùng trọng số đặt tay. Ở đây các quán thoả "
-                       "ràng buộc được xếp theo lọc cộng tác Item-kNN: quán càng hay được cùng người ghé với các quán "
-                       "bạn đã đánh giá (cosine giữa hai cột của ma trận người dùng – quán) thì càng được ưu tiên, "
-                       "nên thứ hạng theo gu ăn uống thật của bạn.",
+                       "ràng buộc được xếp theo lọc cộng tác Item-kNN: quán càng được cùng người chấm sao cao giống "
+                       "các quán bạn đã đánh giá (cosine giữa hai cột của ma trận số sao người dùng – quán) thì càng "
+                       "được ưu tiên, và quán bạn chấm 5★ có trọng số gấp 5 lần quán bạn chấm 1★, nên thứ hạng theo "
+                       "gu ăn uống thật của bạn.",
     },
     "hft": {
         "model": "HFT", "title": "Hybrid HFT",

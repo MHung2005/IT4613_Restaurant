@@ -62,6 +62,20 @@ def test_itemknn_recommends_co_reviewed_item():
     assert m.neighbours(0, 2)[0][0] == 1
 
 
+def test_uses_the_stars_not_a_binary_matrix():
+    # same co-rating pattern for items 1 and 2, but users rate item 1 like item 0 and item 2 the opposite way
+    X = np.array([[5, 5, 1, 0], [1, 1, 5, 0], [5, 5, 1, 0], [0, 0, 0, 3]], dtype=np.float32)
+    split = Split(fit_end=CUTOFF, target_end=pd.Timestamp("2020-01-01"), target=pd.DataFrame(),
+                  users=np.arange(4).astype(str), items=np.arange(4).astype(str), X=sp.csr_matrix(X),
+                  item_lat=np.zeros(4), item_lon=np.zeros(4))
+    m = ItemKNN(k=3, shrink=0).fit(split)
+    sims = dict(m.neighbours(0, 3))
+    assert sims[1] > sims[2]  # a binary matrix would make items 1 and 2 equally similar to item 0
+    five = m.score_history(sp.csr_matrix(np.array([[5, 0, 0, 0]], dtype=np.float32)))[0]
+    one = m.score_history(sp.csr_matrix(np.array([[1, 0, 0, 0]], dtype=np.float32)))[0]
+    np.testing.assert_allclose(five, 5 * one, rtol=1e-5)  # a 5-star review weighs five times a 1-star one
+
+
 def test_recommends_the_group_of_the_history(model):
     s = model.score_history(row([15, 16, 17]))[0]
     assert s[18:].mean() > s[:15].mean()
