@@ -16,7 +16,7 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 RUN pip install --no-cache-dir uv==0.13.1
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --group mvnr --no-install-project
 COPY recsys/ recsys/
 COPY backend/ backend/
 COPY --from=web /web/dist frontend/dist

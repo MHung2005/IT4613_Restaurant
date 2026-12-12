@@ -25,6 +25,12 @@ dev = [
     "httpx2",  # fastapi TestClient (starlette imports httpx2 first)
     "markdown>=3.11.1",
 ]
+mvnr = [
+    "torch>=2.3",  # MVNR / ST-MVNR: training and serving (CPU wheel, see [[tool.uv.index]] below)
+]
+mvnr-embed = [
+    "sentence-transformers>=3",  # build-time only: Sentence-BERT item-text embeddings; not installed in the serving image
+]
 eda = [
     "ipykernel>=7.4.0",
     "matplotlib>=3.11.2",
@@ -34,6 +40,14 @@ eda = [
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true  # only torch uses this index; everything else still comes from PyPI
 
 [tool.ruff]
 line-length = 120
