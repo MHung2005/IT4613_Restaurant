@@ -7,8 +7,8 @@ import scipy.sparse as sp
 
 from recsys.data.dataset import Split
 from recsys.models.mf import ALS
+from recsys.models.spatiotemporal import KDE_EPS, zscore
 from recsys.models.st_als import SpatioTemporalALS
-from recsys.models.st_hft import KDE_EPS, zscore
 
 N_USERS, N_ITEMS, F = 80, 30, 4
 CUTOFF = pd.Timestamp("2019-07-01")
@@ -115,8 +115,8 @@ def test_z_score_fusion(parts):
     assert np.isfinite(m.score_history(empty)).all()
 
 
-def test_fuse_matches_st_hft_formula(parts):
-    """Same pref / log_kde -> the convex combination ST-HFT uses; a row without coordinates is just z(pref)."""
+def test_fuse_is_convex_combination_of_z_scores(parts):
+    """Same pref / log_kde -> the convex combination of the two z-scores; a row without coordinates is just z(pref)."""
     _, _, m = parts
     rng = np.random.default_rng(3)
     pref = rng.normal(size=(2, N_ITEMS)).astype(np.float32)
@@ -124,7 +124,7 @@ def test_fuse_matches_st_hft_formula(parts):
     H = sp.csr_matrix(np.array([[0, 5] + [0] * (N_ITEMS - 2), [5] + [0] * (N_ITEMS - 1)], dtype=np.float32))
     unseen = np.ones((2, N_ITEMS), dtype=bool)
     unseen[0, 1] = unseen[1, 0] = False
-    beta = np.array([m.beta_geo, 0.0], dtype=np.float32)[:, None]  # what SpatioTemporalHFT.score_parts computes
+    beta = np.array([m.beta_geo, 0.0], dtype=np.float32)[:, None]  # row 1 has constant log-density: no coordinates
     expected = (1 - beta) * zscore(pref, unseen) + beta * zscore(log_kde, unseen)
     np.testing.assert_allclose(m.fuse(pref, log_kde, H), expected, atol=1e-5)
     np.testing.assert_allclose(m.fuse(pref, log_kde, H)[1], zscore(pref, unseen)[1], atol=1e-5)
@@ -197,7 +197,7 @@ def test_recommend_endpoint_end_to_end(parts, tmp_path, monkeypatch):
     body = r.json()
     assert body["algorithm"] == "st_als" and body["n_history"] == 3 and len(body["items"]) == 8
     first = body["items"][0]
-    assert "topics" not in first and first["area_fit"]["level"] in ("high", "mid", "low")
+    assert first["area_fit"]["level"] in ("high", "mid", "low")
     assert any("nhân tố ẩn" in x for x in first["reasons"])  # ALS latent-space cue, in Vietnamese
     assert {c["business_id"] for c in body["items"]}.isdisjoint({"15", "16", "17"})
     assert sum(int(c["business_id"]) >= 15 for c in body["items"]) >= 6  # follows the user's neighbourhood
@@ -224,3 +224,27 @@ def test_area_fit_level_follows_distance_in_bandwidth_units(parts):
     assert {"high", "low"} <= levels
     far = RecService._area_fit(m.xy, 29, dens, H, 1e-9)  # still 0 km => "high" whatever h is
     assert far["level"] == "high"
+
+
+def test_web_rating_does_not_age_yelp_history(parts):
+    """Demo user: old Yelp history + one web rating given 'today' must not drown the Yelp reviews."""
+    from recsys.serving.service import RecService, _iso_to_days
+
+    split, _, m = parts
+    svc = RecService.__new__(RecService)
+    svc.split, svc.upos, svc.user_pos = split, pd.Index(split.items), pd.Index(split.users)
+    web = [("20", 5.0, "2026-11-15T10:00:00+00:00")]  # user "0" liked items 0-14 only
+    H0, T0, ref0 = svc.history_timed([], "0")
+    H1, T1, ref1 = svc.history_timed(web, "0")
+    assert H1.nnz == H0.nnz + 1 and ref0 == ref1 == CUTOFF_DAY
+    assert T1.data.max() <= CUTOFF_DAY  # the web rating is capped at the cutoff day
+    yelp = np.isin(H1.indices, H0.indices)
+    w_without = m.time_weight(ref0 - T0.data)
+    np.testing.assert_allclose(m.time_weight(ref1 - T1.data[yelp]), w_without)
+    # the old behaviour (reference = newest rating = 2026) would make the Yelp weights vanish
+    assert m.time_weight(_iso_to_days(web[0][2]) - T0.data).max() < 0.02
+    # the KDE sees the same Yelp weights, so the result with the web rating stays close to the one without
+    d0, d1 = m.area_fit(H0, T0, ref0)[0], m.area_fit(H1, T1, ref1)[0]
+    assert np.corrcoef(d0, d1)[0, 1] > 0.9
+    # a guest without Yelp history keeps real times and no fixed reference
+    assert svc.history_timed(web, None)[2] is None

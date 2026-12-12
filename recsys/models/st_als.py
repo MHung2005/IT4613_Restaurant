@@ -1,15 +1,16 @@
 """Spatio-temporal ALS (ST-ALS): implicit-feedback ALS with recency-weighted fold-in + personalised 2D KDE.
 
-It replaces the HFT review-topic component of :mod:`recsys.models.st_hft` by the plain ALS item factors ``Y`` of
-:class:`recsys.models.mf.ALS`, so ALS vs ST-ALS vs ST-HFT isolates what each ingredient adds:
+It uses the plain ALS item factors ``Y`` of :class:`recsys.models.mf.ALS`, so ALS vs ST-ALS isolates what the
+time-decay and the 2D KDE add:
 
 * **Preference**: the user vector is the closed-form ALS fold-in, but the confidence of an interaction decays with
-  its age, ``c_ui = 1 + alpha * r_ui * w_time(t_ui)`` with the same ``w_time = exp(-ln2/H * dt)`` as ST-HFT.
+  its age, ``c_ui = 1 + alpha * r_ui * w_time(t_ui)`` with ``w_time = exp(-ln2/H * dt)``
+  (:func:`recsys.models.spatiotemporal.decay_weight`).
   ``r_ui = 1`` for an observed interaction (implicit feedback, as in the ALS backbone, which is trained on the
   binary "has reviewed" matrix); the score is ``p_hat = x_u . y_i``.
-* **Space**: the same 2D Gaussian KDE over the km plane as ST-HFT (:func:`recsys.models.st_hft.kde_density`).
+* **Space**: a 2D Gaussian KDE over the km plane (:func:`recsys.models.spatiotemporal.kde_density`).
 * **Fusion**: ``score = (1 - b) z(p_hat) + b z(log(p_KDE + eps))``, z-scored over the items the user has not
-  seen (``b = beta_geo``, or 0 for a user without usable coordinates): the same combination as ST-HFT.
+  seen (``b = beta_geo``, or 0 for a user without usable coordinates).
 
 The item factors are *shared* with a fitted ``ALS`` (``fit`` with ``als=``, or :meth:`attach` after unpickling) or
 learned by a private ALS backbone when no ALS is given. ``compact()`` drops them before pickling so ``models.pkl``
@@ -26,8 +27,7 @@ from recsys.config import ST_ALS
 from recsys.data.dataset import Split
 from recsys.models.base import Recommender
 from recsys.models.mf import ALS
-from recsys.models.spatiotemporal import SpatioTemporalScoring
-from recsys.models.st_hft import ages_since, row_days, to_km_plane
+from recsys.models.spatiotemporal import SpatioTemporalScoring, ages_since, row_days, to_km_plane
 
 
 class SpatioTemporalALS(SpatioTemporalScoring, Recommender):

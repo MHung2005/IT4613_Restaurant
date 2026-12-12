@@ -6,8 +6,8 @@ attributes below; this mixin adds the exponential time-decay, the personalised 2
     score = (1 - b) * z(preference) + b * z(log(p_KDE + eps))
 
 with z-scores over the items the user has not seen, ``b = beta_geo`` for a user with usable coordinates and
-``b = 0`` for one without (constant log-density), i.e. the same convex combination as ST-HFT so the three
-spatio-temporal models are comparable. Both use the same helpers as :mod:`recsys.models.st_hft`.
+``b = 0`` for one without (constant log-density), so the spatio-temporal models are comparable. The module also
+holds the helpers they share: time-decay, review-day bookkeeping, the km plane projection, the 2D KDE and the z-score.
 """
 
 from __future__ import annotations
@@ -15,10 +15,105 @@ from __future__ import annotations
 import copy
 
 import numpy as np
+import pandas as pd
 import scipy.sparse as sp
 
 import recsys  # noqa: F401  (before numpy-heavy imports in entry points: BLAS thread settings)
-from recsys.models.st_hft import KDE_EPS, day_of, decay_weight, kde_density, zscore
+from recsys.config import CITY_CENTER, LIKE_THRESHOLD
+from recsys.models.base import EARTH_KM
+
+EPOCH = pd.Timestamp("1970-01-01")
+
+
+def day_of(ts) -> float:
+    """Days since 1970-01-01 of a timestamp (used as the reference time ``t_ref`` of the time-decay)."""
+    return (pd.Timestamp(ts) - EPOCH).total_seconds() / 86400.0
+
+
+def decay_weight(age_days, half_life_days: float) -> np.ndarray:
+    """Time-decay ``exp(-ln2/H * dt)`` (dt in days, clipped at 0): 1 today, 0.5 after one half-life."""
+    return np.exp(-np.log(2.0) / half_life_days * np.maximum(np.asarray(age_days, dtype=np.float64), 0.0))
+
+
+def row_days(H: sp.csr_matrix, T: sp.csr_matrix | None) -> np.ndarray:
+    """Review day of every stored entry of ``H`` (NaN = unknown), aligned with ``H.data``."""
+    if T is None:
+        return np.full(H.nnz, np.nan)
+    if T.shape == H.shape and np.array_equal(T.indptr, H.indptr) and np.array_equal(T.indices, H.indices):
+        return T.data.astype(np.float64)
+    out = np.full(H.nnz, np.nan)
+    for r in range(H.shape[0]):
+        s, e = H.indptr[r], H.indptr[r + 1]
+        if e > s:
+            out[s:e] = np.asarray(T[r, H.indices[s:e]].todense()).ravel()
+    return out
+
+
+def ages_since(days: np.ndarray, t_ref: float | None = None) -> np.ndarray:
+    """Age in days relative to ``t_ref`` (days since 1970); unknown review times -> age 0.
+
+    ``t_ref=None`` falls back to the newest review of the row. Callers that know the right reference pass it:
+    training and offline scoring use the split's ``fit_end``; serving uses ``fit_end`` for accounts with a Yelp
+    history, so that reviews given on the website today do not make the Yelp history look years old."""
+    if t_ref is None:
+        t_ref = np.nanmax(days) if np.isfinite(days).any() else 0.0
+    return np.nan_to_num(t_ref - days, nan=0.0)
+
+
+KDE_EPS = 1e-8  # log-density floor: log(p_KDE + KDE_EPS)
+
+
+def kde_density(xy: np.ndarray, bandwidth_km: float, H: sp.csr_matrix, T: sp.csr_matrix | None,
+                time_weight, t_ref: float | None = None, max_points: int = 200):
+    """Personalised 2D Gaussian KDE of the liked restaurants of every row of ``H`` at every item.
+
+    Returns ``(density (rows x n_items), has_geo (rows,))``. Liked = ``LIKE_THRESHOLD`` stars or more (every
+    rated restaurant when there is none); a point weighs ``max(stars - 2.5, 0.2) * time_weight(age)``.
+    ``xy`` is the (n_items, 2) km plane from :func:`to_km_plane`."""
+    H = H.tocsr()
+    out = np.zeros((H.shape[0], len(xy)), dtype=np.float32)
+    has_geo = np.zeros(H.shape[0], dtype=bool)
+    days = row_days(H, T)
+    for r in range(H.shape[0]):
+        s, e = H.indptr[r], H.indptr[r + 1]
+        if e == s:
+            continue
+        idx, stars = H.indices[s:e], H.data[s:e].astype(np.float64)
+        pos = stars >= LIKE_THRESHOLD
+        if not pos.any():
+            pos[:] = True  # fallback: every rated restaurant
+        idx, stars = idx[pos], stars[pos]
+        d = days[s:e][pos]
+        ok = np.isfinite(xy[idx]).all(1)
+        if not ok.any():
+            continue
+        idx, stars, d = idx[ok], stars[ok], d[ok]
+        w = np.maximum(stars - 2.5, 0.2) * time_weight(ages_since(d, t_ref))
+        if len(idx) > max_points:
+            keep = np.argsort(-w, kind="stable")[:max_points]
+            idx, w = idx[keep], w[keep]
+        P = xy[idx].astype(np.float32)
+        d2 = ((xy[None, :, :] - P[:, None, :]) ** 2).sum(-1)
+        out[r] = (w[:, None].astype(np.float32) * np.exp(-d2 / (2 * bandwidth_km**2))).sum(0) / w.sum()
+        has_geo[r] = True
+    return out, has_geo
+
+
+def to_km_plane(lat, lon, center=CITY_CENTER) -> np.ndarray:
+    """Local equirectangular projection around ``center``: (n, 2) array of (x, y) in km."""
+    lat, lon = np.asarray(lat, dtype=np.float64), np.asarray(lon, dtype=np.float64)
+    lat0, lon0 = np.radians(center[0]), np.radians(center[1])
+    x = EARTH_KM * (np.radians(lon) - lon0) * np.cos(lat0)
+    y = EARTH_KM * (np.radians(lat) - lat0)
+    return np.column_stack([x, y])
+
+
+def zscore(S: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Row-wise z-score of ``S`` using only the entries where ``mask`` is True."""
+    cnt = np.maximum(mask.sum(1, keepdims=True), 1)
+    mean = (S * mask).sum(1, keepdims=True) / cnt
+    var = (((S - mean) ** 2) * mask).sum(1, keepdims=True) / cnt
+    return (S - mean) / np.sqrt(var + 1e-9)
 
 
 class SpatioTemporalScoring:

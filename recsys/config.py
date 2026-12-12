@@ -30,26 +30,16 @@ SEED = 42
 CUTOFF = "2019-07-01"
 TEST_END = "2020-01-01"
 
-# Spatio-temporal HFT (recsys/models/st_hft.py): HFT item-topics + time-decay + personalised 2D KDE
-ST_HFT = {
-    "K": 16,  # topics = latent factors
+# Time-decay / 2D KDE / fusion settings shared by the spatio-temporal models (recsys/models/spatiotemporal.py)
+ST_COMMON = {
     "half_life_days": 365.0,  # H of the time-decay weight exp(-ln2/H * dt)
-    "lambda_text": 0.1,  # weight of the review-text log-likelihood
     "kde_bandwidth_km": 1.5,  # h of the Gaussian kernel
     "beta_geo": 0.25,  # weight of the (z-scored) log KDE density in the final score
 }
 
-# Spatio-temporal LightGCN (recsys/models/st_lightgcn.py): same decay / KDE / fusion weights as ST-HFT and ST-ALS.
-ST_LIGHTGCN = {
-    "half_life_days": ST_HFT["half_life_days"],
-    "kde_bandwidth_km": ST_HFT["kde_bandwidth_km"],
-    "beta_geo": ST_HFT["beta_geo"],
-}
+# Spatio-temporal LightGCN (recsys/models/st_lightgcn.py): same decay / KDE / fusion weights as ST-ALS.
+ST_LIGHTGCN = dict(ST_COMMON)
 
-# Spatio-temporal ALS (recsys/models/st_als.py): time-weighted ALS fold-in + the same 2D KDE as ST-HFT.
-# Decay and KDE use the ST-HFT values so the two spatio-temporal models are comparable.
-ST_ALS = {
-    "half_life_days": ST_HFT["half_life_days"],
-    "kde_bandwidth_km": ST_HFT["kde_bandwidth_km"],
-    "beta_geo": ST_HFT["beta_geo"],  # score = (1 - beta_geo) z(preference) + beta_geo z(log KDE)
-}
+# Spatio-temporal ALS (recsys/models/st_als.py): time-weighted ALS fold-in + 2D KDE.
+# Decay and KDE use the shared values so the spatio-temporal models are comparable.
+ST_ALS = dict(ST_COMMON)  # score = (1 - beta_geo) z(preference) + beta_geo z(log KDE)

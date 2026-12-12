@@ -8,12 +8,13 @@
   applied to the gradient w.r.t. ``E``): no PyTorch dependency, and the fitted model only keeps the
   ``item_embeddings`` matrix, so online scoring is a few NumPy products.
 * **Fold-in** (any user, no retraining). ``e_u = normalize(sum_i w_ui e_i)`` over the positive interactions of the
-  history, ``w_ui = r_ui * w_time(t_ui)`` with the time-decay of :mod:`recsys.models.st_hft`; ``use_stars=False``
-  drops the star factor and ``use_time=False`` the decay (each factor becomes 1). Score: ``p_hat = e_u . e_i``.
+  history, ``w_ui = r_ui * w_time(t_ui)`` with the time-decay of :mod:`recsys.models.spatiotemporal`;
+  ``use_stars=False`` drops the star factor and ``use_time=False`` the decay (each factor becomes 1).
+  Score: ``p_hat = e_u . e_i``.
   Note: the user vector is the normalised mean of the liked restaurants' vectors (a fold-in), *not* a user
   embedding learned through the propagation as in the original LightGCN (He et al., SIGIR 2020).
 * **Space and fusion**: :class:`recsys.models.spatiotemporal.SpatioTemporalScoring`
-  (``score = (1 - b) z(p_hat) + b z(log KDE)``, the same combination as ST-HFT).
+  (``score = (1 - b) z(p_hat) + b z(log KDE)``, the same combination as ST-ALS).
 
 ``variant(use_time=False, use_geo=False, use_stars=False)`` is the standalone LightGCN: same embeddings, uniform
 weights, beta = 0, so it differs from ST-LightGCN by exactly the three ingredients.
@@ -31,8 +32,7 @@ import recsys  # noqa: F401  (before numpy-heavy imports in entry points: BLAS t
 from recsys.config import LIKE_THRESHOLD, SEED, ST_LIGHTGCN
 from recsys.data.dataset import Split
 from recsys.models.base import Recommender
-from recsys.models.spatiotemporal import SpatioTemporalScoring
-from recsys.models.st_hft import ages_since, row_days, to_km_plane
+from recsys.models.spatiotemporal import SpatioTemporalScoring, ages_since, row_days, to_km_plane
 
 
 def normalized_adjacency(B: sp.csr_matrix) -> sp.csr_matrix:

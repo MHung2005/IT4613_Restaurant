@@ -1,5 +1,5 @@
 import pickle
-import sys
+import pickletools
 
 import numpy as np
 import pandas as pd
@@ -7,7 +7,7 @@ import pytest
 import scipy.sparse as sp
 
 from recsys.data.dataset import Split
-from recsys.models.st_hft import KDE_EPS, zscore
+from recsys.models.spatiotemporal import KDE_EPS, zscore
 from recsys.models.st_lightgcn import (
     SpatioTemporalLightGCN,
     bpr_loss_grad,
@@ -156,11 +156,21 @@ def test_kde_fusion_and_deterministic_ties(model):
     assert np.isfinite(model.score_history(sp.csr_matrix((1, N_ITEMS), dtype=np.float32))).all()
 
 
+def pickle_torch_references(blob: bytes) -> list[str]:
+    """Unicode strings in a pickle's opcodes (module/class names it would import on load) that start with 'torch'.
+
+    Inspecting the pickle itself, not ``sys.modules``, keeps the check independent of whatever else the test process
+    has imported (e.g. the MVNR tests, which need torch). Raw array bytes are bytes opcodes, so they cannot match.
+    """
+    return [str(arg) for _, arg, _ in pickletools.genops(blob) if isinstance(arg, str) and arg.startswith("torch")]
+
+
 def test_pickle_round_trip_without_torch(model):
     H = row([15, 16, 17])
     before = model.score_history(H)
-    lean = pickle.loads(pickle.dumps(model.variant().compact()))
-    assert lean.split is None and "torch" not in sys.modules
+    blob = pickle.dumps(model.variant().compact())
+    lean = pickle.loads(blob)
+    assert lean.split is None and pickle_torch_references(blob) == []
     np.testing.assert_allclose(lean.score_history(H), before, atol=1e-6)
     assert len(pickle.dumps(lean)) < 40_000  # embeddings of the items + km plane only, no user table
     s = model.score(np.arange(4))
@@ -173,7 +183,7 @@ def test_recommend_endpoint_end_to_end(model, tmp_path, monkeypatch):
     from backend.app import db as appdb
     from backend.app import main
     from backend.app.auth import make_token
-    from recsys.serving.service import RecService
+    from recsys.serving.service import AREA_FIT_LEVELS, RecService
 
     split = synthetic()
     svc = RecService.__new__(RecService)
@@ -203,7 +213,10 @@ def test_recommend_endpoint_end_to_end(model, tmp_path, monkeypatch):
     body = r.json()
     assert body["algorithm"] == "st_lightgcn" and body["n_history"] == 3 and len(body["items"]) == 8
     first = body["items"][0]
-    assert "topics" not in first and first["area_fit"]["level"] in ("high", "mid", "low")
+    area = first["area_fit"]
+    level, label = next((lv, lb) for factor, lv, lb in AREA_FIT_LEVELS if area["km_to_usual"] <= factor * model.h)
+    assert (area["level"], area["label"]) == (level, label)  # badge follows the km figure printed on the card
+    assert area["km_to_usual"] >= 0.0 and 0.0 <= area["percentile"] <= 1.0
     assert any("LightGCN" in x for x in first["reasons"])
     assert {c["business_id"] for c in body["items"]}.isdisjoint({"15", "16", "17"})
     assert sum(int(c["business_id"]) >= 15 for c in body["items"]) >= 6

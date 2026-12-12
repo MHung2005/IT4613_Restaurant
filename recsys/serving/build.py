@@ -61,7 +61,6 @@ def main() -> None:
     models["Content"].index, models["Content"].V = None, None  # stored once in content.pkl
     models["STLightGCN"].compact()  # keeps only item_embeddings and the km plane: no training state, no torch
     models["STALS"].compact()  # its item factors are the ALS ones, re-attached by RecService
-    models["STHFT"].compact()  # ST-HFT keeps V, b_i, Psi, topic words and the (x, y) km plane of the items
     for m in models.values():
         m.split = None
     with open(OUT / "split.pkl", "wb") as fh:

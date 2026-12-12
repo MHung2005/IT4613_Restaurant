@@ -5,8 +5,6 @@ Loads the artifacts written by :mod:`recsys.serving.build` and serves the four a
 * ``cf_basic``    basic collaborative filtering (item-based kNN)
 * ``cf_advanced`` advanced collaborative filtering (ALS matrix factorisation)
 * ``content``     content-based (categories, attributes, review/tip text)
-* ``st_hft``      spatio-temporal HFT: review-text topics + time-decay + personalised 2D KDE
-                  (:mod:`recsys.models.st_hft`)
 * ``st_als``      spatio-temporal ALS: recency-weighted ALS fold-in + the same 2D KDE (:mod:`recsys.models.st_als`)
 * ``st_lightgcn`` spatio-temporal LightGCN: graph item embeddings, recency-weighted fold-in + 2D KDE
                   (:mod:`recsys.models.st_lightgcn`)
@@ -28,13 +26,13 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from recsys.config import ARTIFACTS, CITY_CENTER, LIKE_THRESHOLD, LOCAL_TZ, ST_ALS, ST_HFT, ST_LIGHTGCN, TABLES
+from recsys.config import ARTIFACTS, CITY_CENTER, LIKE_THRESHOLD, LOCAL_TZ, ST_ALS, ST_LIGHTGCN, TABLES
 from recsys.data.dataset import Split
 from recsys.data.parsing import is_open_at
 from recsys.models.base import haversine_km
 from recsys.models.content import DEFAULT_WEIGHTS
 from recsys.models.kb import Constraint, Context, KnowledgeBase
-from recsys.models.st_hft import KDE_EPS, day_of
+from recsys.models.spatiotemporal import KDE_EPS, day_of
 
 ART = ARTIFACTS / "serving"
 
@@ -57,14 +55,6 @@ ALGORITHMS = {
         "description": "Mỗi quán là một vector TF-IDF của các review và tip gần nhất (bảng item_context). Hồ sơ của "
                        "bạn là tổng có trọng số (số sao − 2,5) vector của các quán bạn đã đánh giá; quán được xếp "
                        "theo độ tương đồng cosine với hồ sơ.",
-    },
-    "st_hft": {
-        "model": "STHFT", "timed": True, "title": "HFT Không-Thời Gian (Đề xuất)",
-        "method": "HFT (nhân tố ẩn gắn với chủ đề review) + trọng số suy giảm theo thời gian + KDE 2D theo vị trí",
-        "description": "Chủ đề của mỗi quán được học đồng thời từ số sao và từ nội dung review/tip, nên mỗi quán có "
-                       "từ khoá chủ đề để giải thích gợi ý. Đánh giá gần đây được tin cậy hơn (nửa đời "
-                       f"{ST_HFT['half_life_days']:.0f} ngày). Điểm cuối cùng trộn điểm dự đoán với mật độ không gian "
-                       "quanh các khu bạn hay ăn (có thể nhiều trung tâm).",
     },
     "st_als": {
         "model": "STALS", "timed": True, "title": "ALS Không-Thời Gian (Đề xuất)",
@@ -253,10 +243,7 @@ class RecService:
             return out
         model = self.models[info["model"]]
         extra = None
-        if algo == "st_hft":
-            scores, stars, dens, _ = model.score_parts(H, T, t_ref)
-            scores, extra = scores[0], (stars[0], dens[0])
-        elif info.get("timed"):  # ST-ALS / ST-LightGCN: preference + log KDE, fused here
+        if info.get("timed"):  # ST-ALS / ST-LightGCN: preference + log KDE, fused here
             pref, log_kde = model.score_parts(H, T, t_ref)
             scores = model.fuse(pref, log_kde, H)[0]
             extra = np.clip(np.exp(log_kde[0]) - KDE_EPS, 0.0, None)  # back to the KDE density
@@ -270,9 +257,7 @@ class RecService:
         top = cand[np.argsort(-scores[cand], kind="stable")[:k]]  # ties: lower index first (deterministic)
         liked, visited = self._future(yelp_user_id, H)
         for j in top:
-            if algo == "st_hft":
-                c = self._st_hft_card(int(j), req, scores[j], extra[0][j], extra[1], H)
-            elif algo == "st_als":
+            if algo == "st_als":
                 c = self._st_als_card(int(j), req, scores[j], extra, H)
             elif algo == "st_lightgcn":
                 c = self._st_lightgcn_card(int(j), req, scores[j], extra, H)
@@ -283,20 +268,6 @@ class RecService:
         out["hits"] = sum(1 for c in out["items"] if c["hit"] == "liked")
         out["n_future_likes"] = len(liked)
         return out
-
-    def _st_hft_card(self, j: int, req: Request, score: float, pred_stars: float, dens: np.ndarray,
-                     H: sp.csr_matrix) -> dict:
-        """Card of an ST-HFT recommendation: topic keywords, area fit (KDE) and distance to the user's usual area."""
-        m = self.models["STHFT"]
-        topic = m.get_item_topics(j)
-        area = self._area_fit(m.xy, j, dens, H, m.h)
-        reasons = ["Chủ đề: " + ", ".join(topic["words"]),
-                   f"{area['label']} · cách quán bạn đã thích gần nhất {area['km_to_usual']:.1f} km · "
-                   f"dự đoán {np.clip(pred_stars, 1, 5):.1f}★"]
-        c = self.card(self.item_rest_row[j], req, score, reasons)
-        c["topics"] = topic["words"]
-        c["area_fit"] = area
-        return c
 
     def _st_als_card(self, j: int, req: Request, score: float, dens: np.ndarray, H: sp.csr_matrix) -> dict:
         """Card of an ST-ALS recommendation: ALS latent-space cue and spatial context (no review topics)."""
