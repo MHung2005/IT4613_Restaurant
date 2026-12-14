@@ -8,15 +8,23 @@ Loads the artifacts written by :mod:`recsys.serving.build` and serves the four a
 * ``st_als``      spatio-temporal ALS: recency-weighted ALS fold-in + the same 2D KDE (:mod:`recsys.models.st_als`)
 * ``st_lightgcn`` spatio-temporal LightGCN: graph item embeddings, recency-weighted fold-in + 2D KDE
                   (:mod:`recsys.models.st_lightgcn`)
+* ``mvnr``        multi-view neural recommender (:mod:`recsys.models.mvnr`), optional artifact ``mvnr.pkl``
+* ``st_mvnr``     spatio-temporal MVNR: time-aware user vector + geo re-encoded candidates, two-tier ranking
 * knowledge-based search with constraint relaxation and critiquing (:meth:`RecService.search`)
 
 The history-based algorithms score a history row (``score_history``): the Yelp history of a sample user,
 overridden by the ratings a visitor gives in the web app, so a guest is personalised without retraining.
+
+The two neural models are optional: they live in their own artifact (``mvnr.pkl``: a dict ``{"MVNR": model,
+"STMVNR": model}`` of :meth:`~recsys.models.mvnr.MVNR.compact`-ed models) and need PyTorch, which is only imported when
+that file exists (:meth:`RecService._load_mvnr`). Without it every other algorithm works as before and the API answers
+503 for ``mvnr`` / ``st_mvnr``.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import pickle
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -35,6 +43,8 @@ from recsys.models.kb import Constraint, Context, KnowledgeBase
 from recsys.models.spatiotemporal import KDE_EPS, day_of
 
 ART = ARTIFACTS / "serving"
+MVNR_ARTIFACT = "mvnr.pkl"
+log = logging.getLogger(__name__)
 
 ALGORITHMS = {
     "cf_basic": {
@@ -72,6 +82,24 @@ ALGORITHMS = {
                        "có trọng số các quán bạn thích, quán gần đây nặng hơn (nửa đời "
                        f"{ST_LIGHTGCN['half_life_days']:.0f} ngày). Điểm cuối cùng cộng mật độ không gian quanh các "
                        "khu bạn hay ăn.",
+    },
+    "mvnr": {
+        "model": "MVNR", "timed": True, "neural": True, "title": "Mạng nơ-ron đa góc nhìn (MVNR)",
+        "method": "Mạng nơ-ron: mã hóa quán từ 3 góc nhìn (danh mục, thuộc tính & giá, văn bản review/tip qua "
+                  "Sentence-BERT) và mã hóa lịch sử đánh giá kèm số sao bằng self-attention",
+        "description": "Mỗi quán được biểu diễn từ danh mục, thuộc tính/giá và nội dung review, tip. Hồ sơ của bạn là "
+                       "tổng hợp (self-attention) các quán bạn đã đánh giá gần đây nhất, có xét số sao từ 1 đến 5, "
+                       "kể cả quán bạn chấm thấp. Điểm của một quán là xác suất dự đoán σ(u·r + b), quy đổi ra số "
+                       "sao dự đoán.",
+    },
+    "st_mvnr": {
+        "model": "STMVNR", "timed": True, "neural": True, "title": "MVNR Không-Thời Gian (ST-MVNR)",
+        "method": "MVNR + trọng số suy giảm theo thời gian khi tổng hợp lịch sử + tính lại vector quán theo khoảng "
+                  "cách địa lý; xếp hạng 2 tầng (lọc M quán rồi xếp lại theo vị trí)",
+        "description": "Giống MVNR, nhưng đánh giá gần đây được ưu tiên hơn khi tổng hợp hồ sơ của bạn, và vector của "
+                       "mỗi quán ứng viên được tính lại theo khoảng cách địa lý tới các quán trong lịch sử của bạn "
+                       "trước khi chấm điểm. Chỉ các quán đang mở, chưa đánh giá và trong bán kính yêu cầu mới được "
+                       "đưa vào tầng lọc; điểm hiển thị là điểm dự đoán thật của tầng xếp lại.",
     },
 }
 
@@ -120,6 +148,7 @@ class RecService:
         self.models["Content"].attach(self.content)
         if "STALS" in self.models:  # artifacts built before ST-ALS lack it; share the item factors of the ALS
             self.models["STALS"].attach(self.models["ALS"])
+        self._load_mvnr(art_dir)
         self.meta = json.loads((art_dir / "meta.json").read_text())
         self.personas = pd.read_parquet(art_dir / "personas.parquet")
 
@@ -140,6 +169,27 @@ class RecService:
         if "STLightGCN" in self.models:  # artifacts built before ST-LightGCN lack it
             E = self.models["STLightGCN"].item_embeddings
             self.lgcn_unit = E / (np.linalg.norm(E, axis=1, keepdims=True) + 1e-9)
+
+    def _load_mvnr(self, art_dir) -> None:
+        """Load the optional ``mvnr.pkl`` (compacted MVNR / ST-MVNR) and attach the models to ``self.split``.
+
+        PyTorch is imported only here, by unpickling, and only when the file exists. If the optional dependency is
+        missing the artifact is skipped with a warning (the other algorithms keep working); an artifact that does
+        not match the split (other items or coordinates) is a build error and raises."""
+        path = art_dir / MVNR_ARTIFACT
+        if not path.exists():
+            return
+        try:
+            with open(path, "rb") as fh:
+                payload = pickle.load(fh)
+        except ImportError as e:
+            log.warning("%s found but the optional PyTorch dependency is not installed (%s): mvnr and st_mvnr "
+                        "are unavailable (install the 'mvnr' dependency group)", MVNR_ARTIFACT, e)
+            return
+        if not isinstance(payload, dict) or any(getattr(m, "name", None) != n for n, m in payload.items()):
+            raise ValueError(f"{MVNR_ARTIFACT} must be a dict {{model name: compacted model}}")
+        for name, model in payload.items():
+            self.models[name] = model.attach(self.split)
 
     # ------------------------------------------------------------------ helpers
     def has_restaurant(self, business_id: str) -> bool:
@@ -241,6 +291,8 @@ class RecService:
         out = {"algorithm": algo, **info, "n_history": int(H.nnz), "items": []}
         if H.nnz == 0:
             return out
+        if info.get("neural"):  # MVNR / ST-MVNR: own branch, no KDE fusion
+            return self._recommend_neural(out, info, H, T, t_ref, req, k, max_km, yelp_user_id)
         model = self.models[info["model"]]
         extra = None
         if info.get("timed"):  # ST-ALS / ST-LightGCN: preference + log KDE, fused here
@@ -263,6 +315,72 @@ class RecService:
                 c = self._st_lightgcn_card(int(j), req, scores[j], extra, H)
             else:
                 c = self.card(self.item_rest_row[j], req, scores[j], self._reasons(algo, int(j), H))
+            c["hit"] = "liked" if j in liked else "visited" if j in visited else None
+            out["items"].append(c)
+        out["hits"] = sum(1 for c in out["items"] if c["hit"] == "liked")
+        out["n_future_likes"] = len(liked)
+        return out
+
+    # ------------------------------------------------------------------ neural models (MVNR / ST-MVNR)
+    @staticmethod
+    def _neural_history(H: sp.csr_matrix, T: sp.csr_matrix, t_ref: float | None):
+        """Model input from a timed history row: ``(H_used, T_used, t_ref, skipped)``.
+
+        Only ratings the models can use enter: a finite review day, a star value that is exactly 1..5 (the web API
+        also accepts fractional stars, which are never rounded) and, with an explicit ``t_ref``, a day not after it
+        (otherwise the decay would clamp them to the maximum weight). Everything else is counted in ``skipped`` but
+        stays *seen*. ``t_ref=None`` (a web-only account) resolves to the newest usable review day, as ST-ALS does."""
+        H, T = H.tocsr(), T.tocsr()
+        if H.shape != T.shape or not (np.array_equal(H.indptr, T.indptr) and np.array_equal(H.indices, T.indices)):
+            raise ValueError("the history and its review times must have the same shape and sparsity pattern")
+        days, stars = T.data.astype(np.float32), H.data
+        dated = np.isfinite(days)
+        exact = np.isin(stars, (1.0, 2.0, 3.0, 4.0, 5.0))
+        usable = dated & exact
+        if t_ref is None:
+            t_ref = float(days[usable].max()) if usable.any() else None
+        late = usable & (days > np.float32(t_ref)) if t_ref is not None else np.zeros_like(usable)
+        keep = usable & ~late
+        skipped = {"undated": int((~dated).sum()), "non_integer_stars": int((dated & ~exact).sum()),
+                   "after_reference": int(late.sum())}
+        rows = np.repeat(np.arange(H.shape[0]), np.diff(H.indptr))
+
+        def pick(M: sp.csr_matrix) -> sp.csr_matrix:
+            return sp.csr_matrix((M.data[keep], (rows[keep], M.indices[keep])), shape=M.shape)
+
+        return pick(H), pick(T), t_ref, skipped
+
+    def _recommend_neural(self, out: dict, info: dict, H: sp.csr_matrix, T: sp.csr_matrix | None,
+                          t_ref: float | None, req: Request, k: int, max_km: float | None,
+                          yelp_user_id: str | None) -> dict:
+        """Top-``k`` of MVNR / ST-MVNR with their actual predictions.
+
+        Every serving rule is turned into an exclusion mask *before* the model ranks: seen items (also the ratings
+        the model cannot use), closed restaurants and, with ``max_km``, restaurants beyond it. ST-MVNR's tier 1 then
+        only selects among eligible items, so filtering never thins out the reranked set. Card ``score`` is the
+        model's ``y_hat`` (never the ranking-only lifted value); ``predicted_rating`` is ``clip(5 * y_hat, 1, 5)``."""
+        if T is None:
+            raise ValueError(f"{info['title']} needs the review time of every rating (use history_timed)")
+        model = self.models[info["model"]]
+        Hm, Tm, ref, skipped = self._neural_history(H, T, t_ref)
+        out["n_history_used"], out["skipped"] = int(Hm.nnz), skipped
+        if Hm.nnz == 0:
+            return out
+        allowed = self.rest.is_open.to_numpy()[self.item_rest_row].astype(bool)
+        if max_km:
+            allowed &= haversine_km(req.lat, req.lon, self.split.item_lat, self.split.item_lon) <= max_km
+        exclude = ~allowed
+        exclude[H.indices] = True
+        k = min(k, self.split.n_items)
+        extra = {"m": max(model.params["m"], k)} if "m" in model.params else {}  # tier-1 size must cover k
+        ranking = model.rank(Hm, Tm, t_ref=ref, k=k, exclude=exclude, **extra)
+        liked, visited = self._future(yelp_user_id, H)
+        for j, y in zip(ranking.items[0], ranking.scores[0], strict=True):
+            if j < 0:
+                break
+            rating = float(np.clip(5.0 * y, 1.0, 5.0))
+            c = self.card(self.item_rest_row[j], req, float(y), [f"Điểm dự đoán {rating:.1f}★ (ŷ = {y:.2f})"])
+            c["predicted_rating"] = rating
             c["hit"] = "liked" if j in liked else "visited" if j in visited else None
             out["items"].append(c)
         out["hits"] = sum(1 for c in out["items"] if c["hit"] == "liked")
